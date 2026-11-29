@@ -5,6 +5,7 @@ import os
 import re
 import uuid
 from urllib.parse import unquote_plus
+
 import boto3
 from comum import banco
 
@@ -37,12 +38,16 @@ def ler_eventos_s3(body):
     return eventos
 
 
-def analisar(texto):
+def extrair_metricas(texto):
     palavras = re.findall(r"\b\w+\b", texto, flags=re.UNICODE)
     frases = [x for x in re.split(r"[.!?]+", texto) if x.strip()]
     paragrafos = [x for x in re.split(r"\n\s*\n", texto) if x.strip()]
     # Nenhuma palavra ou identificador do texto é enviado ao modelo.
-    metricas = {"palavras": len(palavras), "frases": len(frases), "paragrafos": len(paragrafos)}
+    return {"palavras": len(palavras), "frases": len(frases), "paragrafos": len(paragrafos)}
+
+
+def analisar(texto):
+    metricas = extrair_metricas(texto)
     resposta = boto3.client("bedrock-runtime").converse(
         modelId=os.environ["BEDROCK_MODEL_ID"],
         system=[{"text": "Retorne somente um array JSON com até três códigos entre ESTRUTURA, PARAGRAFOS, FRASES e REVISAO. Não escreva texto."}],

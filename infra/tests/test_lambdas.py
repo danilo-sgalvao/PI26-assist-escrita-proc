@@ -76,6 +76,8 @@ class TestLambdas(unittest.TestCase):
             with self.assertRaises(Exception): auth.lambda_handler(event, None)
 
     def test_analise_nao_envia_texto_ao_modelo_e_apenas_retorna_frases_fixas(self):
+        self.assertEqual(processador.extrair_metricas("Uma frase. Outra!\n\nNovo parágrafo."),
+                         {"palavras": 5, "frases": 3, "paragrafos": 2})
         bedrock = MagicMock()
         bedrock.converse.return_value = {"stopReason": "end_turn", "output": {"message": {"content": [{"text": '["REVISAO"]'}]}}}
         with patch.object(processador.boto3, "client", return_value=bedrock), patch.dict(os.environ, {"BEDROCK_MODEL_ID": "modelo"}):
