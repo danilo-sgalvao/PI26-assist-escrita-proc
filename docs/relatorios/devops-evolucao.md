@@ -1,12 +1,12 @@
 # Relatório DevOps — Assistente de Escrita Processual
 
-Data: 29/11/2026. Estado: implementação local preparada; publicação, PRs, tags e execução remota dependem da integração com GitHub e do ambiente de implantação.
+Data: 29/11/2026. Estado: branch e tag inicial publicadas; CI do push aprovada; PR, deploy, tag final e dashboard com dados reais pendentes.
 
 ## 1. GitHub e versão inicial
 
-O remoto já existe: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc). A branch local de partida foi `docs/T05-T06-regularizacao`; a versão remota atual da `main` já continha uma CI de testes e cobertura. Não foi possível verificar convite da professora sem o identificador dela ou acesso às permissões do repositório. Nenhuma tag `1.0.0` estava presente no remoto na consulta realizada. Registre a tag inicial no commit aprovado da `main`, antes da refatoração; a tag final deve apontar para o merge aprovado da evolução.
+O remoto já existe: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc). A branch local de partida foi `docs/T05-T06-regularizacao`; a versão remota atual da `main` já continha uma CI de testes e cobertura. Não foi possível verificar convite da professora sem o identificador dela ou acesso às permissões do repositório. A tag inicial [`1.0.0`](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/releases/tag/1.0.0) foi publicada sobre o commit `59fbb06` da `main`, antes da refatoração. A tag final deve apontar para o merge aprovado da evolução.
 
-**Evidências a anexar:** URL de acesso da professora em *Settings > Collaborators*, página de *Releases/Tags* com `1.0.0`.
+**Evidência pendente:** convite da professora aceito ou permissão em *Settings > Collaborators*.
 
 ## 2. Leitura de código e dívida técnica
 
@@ -31,11 +31,11 @@ Arquivo: `.github/workflows/ci.yml`, já presente na `main` e estendido nesta en
 
 A estratégia é **entrega contínua**: cada commit/PR é validado, mas só o código integrado na `main` é publicado. Isso evita publicar código de PR sem revisão. O pipeline publica a SPA; o backend SAM e sua migração dependem de parâmetros e recursos externos descritos em `infra/README.md`, e não são provisionados por esta rotina.
 
-Para ativar o deploy, defina as variáveis do repositório `AWS_REGION` (a Região selecionada em AWS Settings), `AWS_ROLE_ARN`, `FRONTEND_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `VITE_API_URL`, `VITE_WEBSOCKET_URL` e `VITE_COGNITO_CLIENT_ID`. Configure o papel OIDC com confiança restrita à branch `main` e permissões mínimas para o bucket e a invalidação. Confirme a Região em **AWS Settings > View all projects > Overview > Additional Info > Region** e o plano em AWS Settings antes do deploy. A pipeline não foi executada no GitHub nesta preparação local; anexar URLs e capturas de *Actions* para cada PR quando publicados.
+Para ativar o deploy, defina as variáveis do repositório `AWS_REGION` (a Região selecionada em AWS Settings), `AWS_ROLE_ARN`, `FRONTEND_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `VITE_API_URL`, `VITE_WEBSOCKET_URL` e `VITE_COGNITO_CLIENT_ID`. Configure o papel OIDC com confiança restrita à branch `main` e permissões mínimas para o bucket e a invalidação. Confirme a Região em **AWS Settings > View all projects > Overview > Additional Info > Region** e o plano em AWS Settings antes do deploy. A execução de push [#4](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/46267250457) terminou com sucesso: frontend, Python e validação SAM verdes; entrega ignorada por ser branch de trabalho. Ainda falta a execução de evento `pull_request` e o deploy da `main`.
 
 ## 5. Refatoração
 
-Técnica aplicada: **Extract Function**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. A correção de ESLint remove a variável não usada. A `main` já havia corrigido a ordenação de imports do Python. No PR, usar título `refactor(processador): Extract Function das métricas` e anexar este relatório, diff e resultados de CI. Ainda não há número ou URL de PR para registrar.
+Técnica aplicada: **Extract Function**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. A correção de ESLint remove a variável não usada. A `main` já havia corrigido a ordenação de imports do Python. No PR, usar título `refactor(processador): Extract Function das métricas` e anexar este relatório, diff e resultados de CI. O branch `refactor/devops-observabilidade` foi publicado. A criação do PR pelo conector GitHub retornou HTTP 403, `Resource not accessible by integration`; o formulário direto está em https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/pull/new/refactor/devops-observabilidade .
 
 ## 8. Versão final
 
@@ -59,7 +59,7 @@ Métrica: `probe_success` do blackbox exporter, medida a cada 30 segundos em `GE
 ## Evidências remotas pendentes
 
 1. Acesso da professora: convite aceito ou permissão no GitHub.
-2. Tags `1.0.0` e `2.0.0` publicadas com SHA.
-3. PR da refatoração e execução verde de *Actions* no PR.
-4. Execução verde do deploy na `main` e URL pública da aplicação.
+2. PR da refatoração e execução verde de *Actions* no evento `pull_request`.
+3. Execução verde do deploy na `main` e URL pública da aplicação.
+4. Tag `2.0.0` no commit integrado, com SHA.
 5. Captura de `/targets` em `UP` e dashboard Grafana com dados reais.
