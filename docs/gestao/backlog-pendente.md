@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 0.1 |
-| Data | 25/11/2026 |
+| Versão | 0.2 |
+| Data | 30/11/2026 (versão inicial: 25/11/2026) |
 | Autor | Equipe do Grupo 8, redação com apoio de IA (Claude Code, Claude Opus 5.5) |
 | Revisor | Pendente |
 | Estado | Proposta para a equipe |
@@ -16,9 +16,11 @@ Base usada:
 
 - o que está implementado na `main` (commits de 11/11/2026: AWS SAM, cinco Lambdas em Python, telas de escrita e de termo);
 - as decisões de 16/11 e 19/11/2026 (arquitetura serverless definitiva, persistência em Python, decisões D1 a D5 e fatias 1 a 5), registradas em [DES];
-- os documentos de conformidade locais [CF-MS], [CF-PD] e [CF-IE].
+- os documentos de conformidade [CF-MS], [CF-PD] e [CF-IE].
 
 As tarefas continuam a numeração do plano mestre (T01–T65) a partir de **T66**. As tarefas do plano v1.2 que ainda fazem sentido foram absorvidas por estas; a seção 10 mostra a correspondência.
+
+> **Onde fica o estado de cada tarefa.** Este documento é a proposta de 25/11/2026 e o índice entre tarefas, requisitos e itens de conformidade. As tarefas T66 a T124 viraram as issues #72 a #130 (número da issue = T + 6). O estado, a área e a prioridade de cada tarefa ficam **nas issues**. Por isso, o que já foi feito não é marcado aqui. Tarefas criadas depois (a partir da T125) ficam só nas issues.
 
 ## 2. Documentos de referência
 
@@ -49,14 +51,14 @@ As tarefas continuam a numeração do plano mestre (T01–T65) a partir de **T66
 
 | ID | Tarefa | Área | Prio | Requisitos e conformidade | Pronto quando |
 |---|---|---|---|---|---|
-| T66 | **ADR-010 — Reengenharia de Java/Spring para AWS Lambda/Python**, registrada também como **MUD-001 (adaptativa)**. Levar ao professor a exigência de persistência em Java e registrar a resposta. Os três caminhos estão em [CF-PD] seção 5; a opção 2 (agregado em Java) mudaria T76–T79 | C (revisão B e D) | P1 | [PM] seção 6.8 e Apêndice A; [INF]; [CF-MS] M10, M16, T-M03; [CF-PD] seção 5, T-P00 | ADR com contexto, alternativas, decisão e consequências; resposta do professor registrada; MUD-001 classificada como adaptativa |
-| T67 | Integrar à `main` o que já está pronto: decisões de 19/11 (PR #67, issue #13), protótipo T05 e ADR-006 do Bedrock (PR #2, ajustado à API Converse). Fechar com comentário os PRs superados (backend Spring e base RAG), ou reaproveitá-los se T66 escolher a opção 2 | A | P1 | [PM] seção 10.4; [CF-MS] M12, M13 | `main` contém [DES], o protótipo e o ADR-006; nenhum PR aberto sem decisão |
+| T66 | **ADR-010 — Reengenharia de Java/Spring para AWS Lambda/Python**, registrada também como **MUD-001 (adaptativa)**. Registra a decisão de 19/11/2026, já aprovada: persistência e acesso a dados em Python, nas Lambdas, sem Java | C (revisão B e D) | P1 | [PM] seção 6.8 e Apêndice A; [INF]; [CF-MS] M10, M16, T-M03; [CF-PD] seção 5, T-P00 | ADR com contexto, alternativas, decisão e consequências, no estado Aceito; MUD-001 classificada como adaptativa |
+| T67 | Integrar à `main` o que já está pronto: decisões de 19/11 (PR #67, issue #13), protótipo T05 e ADR-006 do Bedrock (PR #2, ajustado à API Converse). Fechar com comentário os PRs superados, #1–#3 (backend Spring e base RAG) | A | P1 | [PM] seção 10.4; [CF-MS] M12, M13 | `main` contém [DES], o protótipo e o ADR-006; nenhum PR aberto sem decisão |
 | T68 | **Processo de manutenção**: `docs/manutencao/processo-de-manutencao.md` (pedido → impacto → aprovação → implementação → regressão → implantação → fechamento, com o anel A→B→C→D). Templates `.github/ISSUE_TEMPLATE/defeito.yml` e `mudanca.yml` (categoria ISO 14764, motivo, RF/RN afetado, impacto, estimativa, decisão, responsável), modelo de PR, CODEOWNERS e proteção da `main` | A | P1 | [PM] seções 9.6, 10.4 e 12.3, Apêndice C; [CF-MS] M01, M08, M09, M18, C3, T-M01, T-M02 | Templates em uso; push direto na `main` bloqueado; PR exige revisão de outra área |
 | T69 | **CI** em `.github/workflows/ci.yml`, em PR e push na `main`: frontend (`npm ci`, lint, `npm test -- --coverage`, build); Python (`ruff check`, `bandit`, `unittest`, `coverage report`); infra (`sam validate --lint`). Falha bloqueia o merge | D (revisão C) | P1 | [PM] seção 10.5; [CF-IE] I04, I19, I21, C3, C4, T-I01, T-I12; [CF-MS] M11 | Pipeline verde na `main`; um PR com teste quebrado é bloqueado; relatório de cobertura publicado |
 | T70 | **Replanejamento**: definir quem fica em cada área (antiga T01) e a data D0; reestimar as tarefas deste backlog dentro da capacidade fixa (B12); montar o quadro Kanban com elas. Publicar o **plano v1.3** com a arquitetura implementada, registrado como MUD perfectiva (sem apagar a v1.2) | A | P1 | [PM] seções 4.8, 7 e 8; [DEC] B12; [CF-MS] M15, M18, T-M08 | Áreas atribuídas; quadro com estimativas; plano v1.3 aprovado pela equipe |
 | T71 | **Pendências com o professor e o stakeholder**: perguntas Q-xx ainda abertas, B5 (agora aplicado à redação do catálogo, [DES] seção 7.1), B10 (tempo de resposta), faixa etária, prazo de retenção, critério de sucesso do piloto | A | P1 | [ERS] seção 10; [PM] seção 5.8; [DEC] B5, B10 | Cada pendência com resposta ou hipótese aceita e registrada |
 | T72 | **HU, CA e rastreabilidade**: HU e CA de cada fatia, uma fatia à frente; matriz bidirecional `docs/manutencao/rastreabilidade.md` (RF/RN → arquivo → teste e o inverso); testes renomeados para citar o CA | A (revisão D) | P1 | [PM] seções 5.4 e 11.3; [CF-MS] M14, T-M05 | Todo RF *Must* com CA; matriz cobre o código existente; nomes de teste citam o CA |
-| T73 | **Ferramenta de migração e backup do PostgreSQL**: adotar yoyo, Alembic ou sqitch (Flyway se T66 escolher Java), com tabela de histórico e execução no deploy; `001` passa a ser controlada por ela. Backup (snapshot do RDS ou `pg_dump`) antes de cada migração, com teste de restauração e migração reversível | D (revisão C) | P1 | [PM] seção 10.8; [CF-PD] P12, P16, P20, C3, T-P05, T-P10; [CF-IE] I17 | Migrações aplicadas pela ferramenta; restauração ensaiada e registrada |
+| T73 | **Ferramenta de migração e backup do PostgreSQL**: adotar yoyo, Alembic ou sqitch, com tabela de histórico e execução no deploy; `001` passa a ser controlada por ela. Backup (snapshot do RDS ou `pg_dump`) antes de cada migração, com teste de restauração e migração reversível | D (revisão C) | P1 | [PM] seção 10.8; [CF-PD] P12, P16, P20, C3, T-P05, T-P10; [CF-IE] I17 | Migrações aplicadas pela ferramenta; restauração ensaiada e registrada |
 
 ## 5. Produto, por fatia ([DES] seção 9)
 
@@ -198,8 +200,8 @@ As tarefas continuam a numeração do plano mestre (T01–T65) a partir de **T66
 | Concluídas | T05 (protótipo, a integrar em T67), T06 (esqueleto do frontend) |
 | Concluídas em parte | T07 (Bedrock escolhido sem a comparação entre provedores; ADR-006 em T67), T08 (diagrama AWS; ADRs em T66 e T75), T09 (modelo e contrato em [DES]; migração em T74), T10 (repositório sem CI; resto em T68 e T69) |
 | Absorvidas por este backlog | T01 → T70 · T02 → T71 · T03, T11, T13, T22 → T72 · T04 → T69 e T72 · T12, T21, T31, T39 → T81, T88, T95, T100 · T14–T19 → T77–T87 · T20 → T94 · T23–T28 → T89–T93 e T84 · T29, T49 → T110 · T30, T41 → T121 · T32 → T115 · T33–T37 → T86, T96–T99 · T42, T45, T47 → T101–T102 · T43 → T116 · T46 → T108 e T94 · T48 → T69 · T40, T50, T53, T55, T57 → T122 · T51, T52, T54, T56 → T123 · T58, T59 → T124 · T60, T61, T63 → T85, T87, T96 · T64 → T103 · T65 → T99 |
-| Superadas pela arquitetura | Partes Java/Spring (JPA, Flyway, Spring Security, Spring AI, Docker Compose, ArchUnit) das tarefas acima, a menos que T66 escolha a opção 2 |
+| Superadas pela arquitetura | Partes Java/Spring (JPA, Flyway, Spring Security, Spring AI, Docker Compose, ArchUnit) das tarefas acima |
 
 ## 11. Uso de IA
 
-Backlog redigido com apoio de IA (Claude Code, Claude Opus 5.5) a partir do repositório, da ERS v2, do plano mestre v1.2, do design de 19/11/2026 e dos três documentos de conformidade. Áreas, prioridades e critérios de pronto são proposta e devem ser revisados pela equipe antes de virar issues.
+Backlog redigido com apoio de IA (Claude Code, Claude Opus 5.5) a partir do repositório, da ERS v2, do plano mestre v1.2, do design de 19/11/2026 e dos três documentos de conformidade. Áreas, prioridades e critérios de pronto são proposta e devem ser revisados pela equipe. A versão 0.2 aplica a revisão de 30/11/2026 do PR #69, também com apoio de IA (Claude Opus 5.5).
