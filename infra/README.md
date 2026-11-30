@@ -125,6 +125,21 @@ aws cloudfront create-invalidation --distribution-id $distribuicao --paths "/*"
 
 Os testes locais usam dublês dos serviços e não substituem teste integrado na conta AWS. Faça o primeiro teste com dados sintéticos: conexão, POST, recebimento do evento, GET autorizado e recusa de acesso por outro usuário. Revise permissões IAM, observabilidade e custos antes de uso real.
 
+## Observabilidade
+
+- **Logs:** em JSON, no grupo `/entrelinhas/<stack>/lambdas`, com retenção de 30 dias (`RetencaoLogs`). Cada linha traz o `requestId`, e as da aplicação trazem o `id_producao`, que liga a ingestão, o processador e a consulta. Não entram no log o texto, o token, o `sub` do aluno nem a mensagem das exceções, só o tipo delas.
+- **Rastreamento:** X-Ray nas Lambdas e na API REST.
+- **Alarmes:** erro registrado pela aplicação, exceção não tratada em cada Lambda da aplicação, 5xx na API, mensagem na DLQ e fila parada por mais de 5 minutos. O aviso sai pelo `TopicoAlarmes`. Informe `EmailAlarmes` no deploy para assinar; a AWS pede confirmação por e-mail. O autorizador não tem alarme, porque todo token vencido conta como erro dele.
+- **Painel:** CloudWatch, com o nome da stack.
+- **Custo:** cada stack cria 8 alarmes. A cota gratuita do CloudWatch é de 10 por conta, então a segunda stack já passa dela.
+- **Stacks antigas:** os grupos `/aws/lambda/...` já existentes ficam sem retenção e podem ser apagados à mão.
+
+Para seguir uma redação no Logs Insights:
+
+```text
+fields @timestamp, logger, message, erro, requestId | filter id_producao = "<id>" | sort @timestamp
+```
+
 ## Limitações operacionais
 
 S3 e PostgreSQL não formam transação distribuída. Se o upload falhar ou o resultado da chamada for ambíguo, pode sobrar registro em `PROCESSANDO` sem resposta 202 ao cliente; é necessária uma rotina de reconciliação. Eventos e chamadas podem ser repetidos, as notificações não têm garantia de entrega após desconexão, e os resultados continuam disponíveis via GET. A DLQ precisa de monitoramento e procedimento de reprocessamento. A migração SQL não é executada automaticamente. Não há endpoint de CRUD de turmas nem agrupamento de versões de uma mesma produção neste incremento.
