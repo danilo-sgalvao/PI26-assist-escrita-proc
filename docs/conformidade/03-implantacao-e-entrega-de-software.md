@@ -1,8 +1,8 @@
 # Conformidade do PI26 com Implantação e Entrega de Software
 
-Versão: 1.0 · Data: 25/11/2026 · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: pendente · Estado: rascunho para a equipe
+Versão: 1.1 · Data: 30/11/2026 (versão inicial: 25/11/2026) · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: pendente · Estado: rascunho para a equipe
 
-Projeto avaliado: **Assistente de Escrita Processual — Grupo 8** (POC 2.2), snapshot `PI26-assist-escrita-proc-main`.
+Projeto avaliado: **Assistente de Escrita Processual — Grupo 8** (POC 2.2). As situações foram reavaliadas em 30/11/2026 sobre a `main` (commit `4aa9457`, PR #136).
 
 ## 1. Para que serve este documento
 
@@ -44,16 +44,16 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 |---|---|---|---|
 | I01 | Infraestrutura como código (SWEBOK 6.1.4, 6.5.3) | `infra/template.yaml` (AWS SAM/CloudFormation) provisiona Cognito, API REST, WebSocket, S3, CloudFront, SNS, SQS + DLQ, DynamoDB e 5 Lambdas | ✅ |
 | I02 | Build reproduzível | `sam build --use-container` (dependência nativa `psycopg[binary]` compilada para Linux); `npm ci` + `vite build` com `package-lock.json`; versão de `psycopg` fixada | ✅ |
-| I03 | Procedimento de implantação documentado | `infra/README.md` (seção "Validar e implantar") e `frontend/README.md`. Publicação da SPA no bucket é manual | 🟡 |
-| I04 | **Pipeline de CI** que roda testes, lint e build a cada PR | Não existe `.github/workflows`. O plano v1.2 (10.5, Tabela 89) descreve o pipeline, mas para a stack Java/Maven antiga | ❌ |
+| I03 | Procedimento de implantação documentado | `infra/README.md` e `frontend/README.md`, com cada implantação registrada em `infra/registro-implantacao.md`. A publicação da SPA no bucket é manual | 🟡 |
+| I04 | **Pipeline de CI** que roda testes, lint e build a cada PR | `.github/workflows/ci.yml` desde 27/11 (PR #134), em todo PR e em push na `main`: frontend, Python e infra. A `main` só aceita PR com os três jobs verdes | ✅ |
 | I05 | **Entrega/implantação contínua** automatizada (deploy a partir da `main` ou de tag) | Deploy é manual (`sam deploy --guided`) | ❌ |
 | I06 | Ambientes separados (dev, homologação/staging, produção) (SWEBOK 6.2.2 e 6.3.2) | Um único `sam deploy` sem parâmetros por ambiente nem `samconfig.toml` por estágio. Estágio da API fixo em `v1` | ❌ |
 | I07 | Configuração em tempo de execução separada do código | Parâmetros do template (`DatabaseHost`, `BedrockModelArn`, ...) e variáveis de ambiente das Lambdas; `VITE_*` no frontend com `.env.example`; `.env` no `.gitignore` | ✅ |
 | I08 | Segredos fora do repositório | Sem senhas no código: autenticação IAM no PostgreSQL; `.env` ignorado; README avisa que `VITE_*` é público | ✅ |
-| I09 | **Estratégia de release e versionamento** (SWEBOK 8.6.2: SemVer, tags, notas de release) | Plano prevê v0.1.0 → v1.0.0 por marco (Tabela 90). Não há tag, `CHANGELOG` nem release publicada. `package.json` está em 0.1.0 | 🟡 |
+| I09 | **Estratégia de release e versionamento** (SWEBOK 8.6.2: SemVer, tags, notas de release) | O plano prevê v0.1.0 → v1.0.0 por marco (Tabela 90). Existe a tag `1.0.0`, no commit `59fbb06`, sem GitHub Release nem `CHANGELOG`, e fora dessa numeração. `package.json` está em 0.1.0 | 🟡 |
 | I10 | **Rollback** planejado e ensaiado (SWEBOK 6.3.3) | CloudFormation reverte stack com falha automaticamente, mas não há procedimento de rollback de versão das Lambdas (aliases/versões), do frontend (versão anterior no S3) nem do banco | ❌ |
 | I11 | Estratégia de release com baixo risco (staging, canary, feature toggle) (SWEBOK 6.3.2) | Nenhuma. Lambdas sem `AutoPublishAlias`/`DeploymentPreference` | ❌ |
-| I12 | Smoke test / teste operacional de aceitação após o deploy (SWEBOK 6.3.1) | `infra/tests/run_integracao.py` roda o fluxo com PostgreSQL em container e AWS simulada. O README pede um teste com dados sintéticos na conta AWS (POST, evento, GET, recusa a outro usuário), mas não há script contra o ambiente implantado | 🟡 |
+| I12 | Smoke test / teste operacional de aceitação após o deploy (SWEBOK 6.3.1) | `infra/tests/run_integracao.py` roda o fluxo com PostgreSQL em container e AWS simulada. Na conta AWS, o teste de 27/11 foi manual e parcial (17 redações sintéticas). Não há script contra o ambiente implantado (T105) | 🟡 |
 
 ### 3.2 Operação e monitoramento
 
@@ -63,25 +63,25 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 | I14 | Alarme da **DLQ** e procedimento de reprocessamento | DLQ `FilaFalhas` existe com `maxReceiveCount: 5`. README diz que "precisa de monitoramento e procedimento de reprocessamento" | 🟡 |
 | I15 | Gestão de incidentes e problemas (SWEBOK 6.3.5, 6.4.1) | Plano tem severidades (Tabela 88). Não há runbook de incidente | 🟡 |
 | I16 | Disponibilidade, capacidade e custo (SWEBOK 6.2.3, 6.2.4) | Serverless pay-per-request; DynamoDB sob demanda; README avisa que o deploy gera custo. Sem limites de concorrência, orçamento (AWS Budgets) ou metas de disponibilidade | 🟡 |
-| I17 | Backup, recuperação de desastre e failover (SWEBOK 6.2.5) | PITR no DynamoDB; S3 versionado e retido. PostgreSQL fora da stack e sem backup tratado | 🟡 |
+| I17 | Backup, recuperação de desastre e failover (SWEBOK 6.2.5) | PITR no DynamoDB; S3 versionado e retido; RDS com backup diário (retenção de 1 dia) e snapshot ao ser apagado. Sem teste de restauração | 🟡 |
 
 ### 3.3 Detecção e remoção de defeitos
 
 | # | O que se espera ver no projeto | Evidência hoje | Situação |
 |---|---|---|---|
-| I18 | Inspeção / revisão de código registrada | Anel de revisão e template de PR previstos no plano (seções 7 e 10.4). Sem PRs revisados no snapshot (sem `.git`) | 🟡 |
-| I19 | Análise estática configurada | ESLint (`eslint.config.js`) e `tsc --strict` no frontend. **Nada no Python** (sem ruff, flake8, mypy, bandit) | 🟡 |
-| I20 | Testes de unidade e integração | 9 testes unitários Python com dublês, 1 teste integrado opcional com PostgreSQL real, 7 testes Vitest + Testing Library | ✅ |
-| I21 | Medida de cobertura | Não configurada (nem `coverage.py` nem `vitest --coverage`) | ❌ |
+| I18 | Inspeção / revisão de código registrada | PRs #132, #133 e #134 aprovados por outro integrante antes do merge; #68, #69 e #131 com pedido de mudanças registrado | ✅ |
+| I19 | Análise estática configurada | ESLint e `tsc --strict` no frontend; ruff e bandit no Python, na CI (PR #134). Alguns avisos do ruff estão ignorados temporariamente (issue #140) | ✅ |
+| I20 | Testes de unidade e integração | 14 testes unitários Python com dublês, 1 teste integrado opcional com PostgreSQL real (pulado na CI) e 11 testes Vitest + Testing Library | ✅ |
+| I21 | Medida de cobertura | `coverage.py` (85%) e `vitest --coverage` (72,53% de comandos) na CI, com relatório publicado como artefato. Sem limite mínimo | ✅ |
 | I22 | Classificação e tratamento de defeitos e débitos técnicos | Tabela de severidade no plano (9.6). Débitos listados como "Limitações operacionais" no `infra/README.md`, sem registro formal | 🟡 |
 | I23 | Refatoração com testes de proteção | `frontend/src/pages/Escrita.tsx` tem todo o JSX da tela em **uma única linha**, o que prejudica leitura, revisão e diff. Bom candidato. Nenhuma refatoração registrada | ❌ |
-| I24 | Depuração documentada (um defeito encontrado, reproduzido, corrigido) | Nenhum registro. Candidato: o teste do `TermoDeCiencia` usa `/api/health`, rota que a API SAM não tem | ❌ |
+| I24 | Depuração documentada (um defeito encontrado, reproduzido, corrigido) | `docs/manutencao/DEF-001-health-check-frontend.md` (PR #133): relato, reprodução, causa, correção e teste de regressão | ✅ |
 
 ### 3.4 Técnicas avançadas de implementação
 
 | # | Técnica | Evidência hoje | Situação |
 |---|---|---|---|
-| I25 | Expressões regulares | `processador_bedrock/app.py`: validação da chave S3 (`re.fullmatch`), contagem de palavras, frases e parágrafos | ✅ |
+| I25 | Expressões regulares | `processador_bedrock/app.py`: validação da chave S3 (`re.fullmatch`) e divisão do texto em parágrafos e frases (`re.split`, com *lookbehind*) | ✅ |
 | I26 | Generics (parametrização) | `getJson<T>` em `api/http.ts` e `request<T>` em `api/revisoes.ts` | ✅ |
 | I27 | Closures | Handlers e hooks React no frontend (callbacks que capturam estado) | ✅ (implícito) |
 | I28 | Logging | `logging` nas Lambdas, sem vazar texto (`exc_info=False`). Falta log estruturado (JSON), nível configurável e ID de correlação (`id_producao`, `requestId`) | 🟡 |
@@ -93,16 +93,16 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 
 | Competência | Situação | Evidência ou o que falta |
 |---|---|---|
-| C1 Código colaborativo | 🟡 | GitHub Flow, Conventional Commits e anel de revisão definidos. Mostrar histórico de PRs revisados |
+| C1 Código colaborativo | ✅ | GitHub Flow, Conventional Commits e anel de revisão em uso, com histórico de PRs revisados |
 | C2 Ferramentas de edição, build, testes, depuração | ✅ | Vite, Vitest, ESLint, SAM CLI, `unittest`, Docker para build |
-| C3 Controle de versão, medidas, build e transição | 🟡 | Falta coleta de medidas (cobertura, análise estática Python, desempenho) e pipeline de transição |
-| C4 Processos de implementação e integração | 🟡 | Processo definido no plano, sem automação de CI |
-| C5 Avaliar qualidade de código | ❌ | Nenhum relatório de métricas |
-| C6 Ler, localizar defeitos, depurar, refatorar | ❌ | Fazer e registrar pelo menos um ciclo completo (I23, I24) |
+| C3 Controle de versão, medidas, build e transição | 🟡 | Cobertura e análise estática na CI. Faltam medida de desempenho e pipeline de transição (T105) |
+| C4 Processos de implementação e integração | ✅ | Processo de manutenção (PR #132) e CI (PR #134) em uso |
+| C5 Avaliar qualidade de código | 🟡 | Cobertura na CI. Falta o relatório de qualidade antes e depois (T113) |
+| C6 Ler, localizar defeitos, depurar, refatorar | 🟡 | Ciclo de depuração registrado (DEF-001, I24). Falta a refatoração registrada (I23) |
 
 ## 4. Lacunas mais importantes
 
-1. **Não há CI/CD.** É o centro da disciplina e hoje tudo é manual. O pipeline descrito no plano é para Maven/Java e precisa ser reescrito para Python + SAM + Node.
+1. **Há CI, mas não há entrega contínua.** A CI roda desde 27/11 (PR #134). O deploy do backend e da SPA continua manual (T105).
 2. **Não há rollback nem estratégia de release.** SWEBOK 6.3.3 pede rollback planejado e ensaiado antes de ir a produção.
 3. **Não há observabilidade.** Sem alarmes, a DLQ pode acumular falhas sem ninguém perceber.
 4. **Um único ambiente.** Sem staging, não dá para mostrar promoção entre ambientes.
@@ -114,7 +114,7 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 **CI/CD e release**
 
-- [ ] **T-I01 (P1)** Criar `.github/workflows/ci.yml`, disparado em PR e push na `main`:
+- [x] **T-I01 (P1)** *(feito no PR #134)* Criar `.github/workflows/ci.yml`, disparado em PR e push na `main`:
   - frontend: `npm ci`, `npm run lint`, `npm test -- --coverage`, `npm run build`;
   - backend: `ruff check`, `python -m unittest discover -s infra/tests`, `coverage report`;
   - infra: `sam validate --lint`.
@@ -135,9 +135,9 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 **Defeitos e qualidade de código**
 
-- [ ] **T-I12 (P1)** Análise estática no Python (`ruff`, `mypy` opcional, `bandit` para segurança) e cobertura nos dois lados. Publicar relatório no CI.
+- [x] **T-I12 (P1)** *(feito no PR #134)* Análise estática no Python (`ruff`, `mypy` opcional, `bandit` para segurança) e cobertura nos dois lados. Publicar relatório no CI.
 - [ ] **T-I13 (P1)** Refatorar `Escrita.tsx` em componentes (`Sidebar`, `Editor`, `PainelRevisao`, `ListaVersoes`), com os testes atuais garantindo o comportamento. Registrar antes/depois (tamanho, complexidade).
-- [ ] **T-I14 (P1)** Registrar um ciclo de depuração completo: o defeito do `/api/health` (relato → reprodução → causa → correção → teste de regressão).
+- [x] **T-I14 (P1)** *(feito no PR #133)* Registrar um ciclo de depuração completo: o defeito do `/api/health` (relato → reprodução → causa → correção → teste de regressão).
 - [ ] **T-I15 (P2)** Relatório de qualidade de código (C5): cobertura, complexidade (`radon`/ESLint `complexity`), duplicação, avisos de lint, antes e depois das refatorações.
 
 **Técnicas avançadas**
@@ -161,4 +161,4 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 ## 7. Uso de IA
 
-Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do snapshot do repositório. A equipe deve revisar as avaliações de situação antes de usar este material.
+Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do código do repositório. A versão 1.1 aplica a revisão de 30/11/2026 do PR #68, também com apoio de IA. A equipe deve revisar as avaliações de situação antes de usar este material.
