@@ -1,12 +1,12 @@
 # Relatório DevOps — Assistente de Escrita Processual
 
-Data: 29/11/2026. Estado: branch e tag inicial publicadas; CI do push aprovada; PR, deploy, tag final e dashboard com dados reais pendentes.
+Atualizado em 30/11/2026. Estado: tag inicial publicada; refatoração reaplicada sobre a main atual e validada localmente; PR, deploy, tag final e dashboard com dados reais pendentes.
 
 ## 1. GitHub e versão inicial
 
-O remoto já existe: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc). A branch local de partida foi `docs/T05-T06-regularizacao`; a versão remota atual da `main` já continha uma CI de testes e cobertura. Não foi possível verificar convite da professora sem o identificador dela ou acesso às permissões do repositório. A tag inicial [`1.0.0`](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/releases/tag/1.0.0) foi publicada sobre o commit `59fbb06` da `main`, antes da refatoração. A tag final deve apontar para o merge aprovado da evolução.
+O remoto já existe: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc). A branch local de partida foi `docs/T05-T06-regularizacao`; a versão remota atual da `main` já continha uma CI de testes e cobertura. A professora tem acesso ao repositório, conforme confirmação do responsável pelo projeto; o nível de permissão não foi verificado nesta auditoria. A tag inicial [`1.0.0`](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/releases/tag/1.0.0) foi publicada sobre o commit `59fbb06` da `main`, antes da refatoração. A tag final deve apontar para o merge aprovado da evolução.
 
-**Evidência pendente:** convite da professora aceito ou permissão em *Settings > Collaborators*.
+**Evidência recomendada para a apresentação:** captura da permissão da professora em *Settings > Collaborators*, se necessário.
 
 ## 2. Leitura de código e dívida técnica
 
@@ -16,14 +16,14 @@ Dívida principal: o `INSERT` é confirmado antes do `put_object`. Se o upload f
 
 ## 3 e 7. Análise estática antes e depois
 
-Ferramentas: ESLint do frontend e Ruff 0.17.6 no Python. Linha de base: `origin/main` atualizada (commit `59fbb06`); reanálise: branch da refatoração. Usou-se a configuração `infra/ruff.toml` nas duas execuções.
+Ferramentas: ESLint do frontend e Ruff 0.17.6 no Python. Linha de base: tag `1.0.0` (commit `59fbb06`); reanálise: refatoração reaplicada sobre a `main` de 30/11/2026 (commit `a6f20ea`). Usou-se a configuração `infra/ruff.toml` nas duas execuções.
 
 | Ferramenta | Antes | Depois | Evolução |
 |---|---:|---:|---|
 | ESLint, erros | 1 | 0 | Variável não usada no teste de WebSocket corrigida. |
 | Ruff, avisos configurados | 0 | 0 | O gate já estava verde na `main`; manteve-se verde. |
 
-A linha de base do Ruff veio de `git archive origin/main infra`; as duas execuções usaram Ruff 0.17.6. O arquivo `infra/ruff.toml` ignora capturas amplas nos handlers. O risco transacional identificado pela leitura manual continua aberto, embora o gate Ruff esteja verde.
+A linha de base do Ruff veio de `git archive 59fbb06 infra`; as duas execuções usaram Ruff 0.17.6. O arquivo `infra/ruff.toml` ignora capturas amplas nos handlers. O risco transacional identificado pela leitura manual continua aberto, embora o gate Ruff esteja verde.
 
 ## 4 e 6. Pipeline e método de entrega
 
@@ -31,11 +31,11 @@ Arquivo: `.github/workflows/ci.yml`, já presente na `main` e estendido nesta en
 
 A estratégia é **entrega contínua**: cada commit/PR é validado, mas só o código integrado na `main` é publicado. Isso evita publicar código de PR sem revisão. O pipeline publica a SPA; o backend SAM e sua migração dependem de parâmetros e recursos externos descritos em `infra/README.md`, e não são provisionados por esta rotina.
 
-Para ativar o deploy, defina as variáveis do repositório `AWS_REGION` (a Região selecionada em AWS Settings), `AWS_ROLE_ARN`, `FRONTEND_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `VITE_API_URL`, `VITE_WEBSOCKET_URL` e `VITE_COGNITO_CLIENT_ID`. Configure o papel OIDC com confiança restrita à branch `main` e permissões mínimas para o bucket e a invalidação. Confirme a Região em **AWS Settings > View all projects > Overview > Additional Info > Region** e o plano em AWS Settings antes do deploy. A execução de push [#4](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/46267250457) terminou com sucesso: frontend, Python e validação SAM verdes; entrega ignorada por ser branch de trabalho. Ainda falta a execução de evento `pull_request` e o deploy da `main`.
+Para ativar o deploy, defina as variáveis do repositório `AWS_REGION` (a Região selecionada em AWS Settings), `AWS_ROLE_ARN`, `FRONTEND_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `VITE_API_URL`, `VITE_WEBSOCKET_URL` e `VITE_COGNITO_CLIENT_ID`. Configure o papel OIDC com confiança restrita à branch `main` e permissões mínimas para o bucket e a invalidação. Confirme a Região em **AWS Settings > View all projects > Overview > Additional Info > Region** e o plano em AWS Settings antes do deploy. A execução anterior de push [#4](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/46267250457) terminou com sucesso: frontend, Python e validação SAM verdes; entrega ignorada por ser branch de trabalho. Ainda faltam a execução do novo PR e o deploy da `main`.
 
 ## 5. Refatoração
 
-Técnica aplicada: **Extract Function**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. A correção de ESLint remove a variável não usada. A `main` já havia corrigido a ordenação de imports do Python. No PR, usar título `refactor(processador): Extract Function das métricas` e anexar este relatório, diff e resultados de CI. O branch `refactor/devops-observabilidade` foi publicado. A criação do PR pelo conector GitHub retornou HTTP 403, `Resource not accessible by integration`; o formulário direto está em https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/pull/new/refactor/devops-observabilidade .
+Técnica aplicada: **Extract Function**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. A correção de ESLint remove a variável não usada. A `main` já havia corrigido a ordenação de imports do Python. No PR, identificar `Extract Function` no título e anexar este relatório, diff e resultados de CI. Os commits da branch `refactor/devops-observabilidade` foram reaplicados sobre a `main` atual na branch `refactor/devops-final`, sem conflitos.
 
 ## 8. Versão final
 
@@ -50,7 +50,7 @@ Métrica: `probe_success` do blackbox exporter, medida a cada 30 segundos em `GE
 | Verificação | Resultado |
 |---|---|
 | Python `unittest` | 10 testes executados: 9 passaram, 1 ignorado por falta de PostgreSQL de teste. |
-| Frontend Vitest com Node 22.22.2 | 3 arquivos, 7 testes passaram. |
+| Frontend Vitest com Node 22 | 4 arquivos, 11 testes passaram; build concluído. |
 | TypeScript + Vite build | Passou; artefato gerado em diretório temporário. |
 | ESLint | 0 erros após correção. |
 | Ruff configurado | 0 avisos na branch atual. |
@@ -58,8 +58,7 @@ Métrica: `probe_success` do blackbox exporter, medida a cada 30 segundos em `GE
 
 ## Evidências remotas pendentes
 
-1. Acesso da professora: convite aceito ou permissão no GitHub.
-2. PR da refatoração e execução verde de *Actions* no evento `pull_request`.
-3. Execução verde do deploy na `main` e URL pública da aplicação.
-4. Tag `2.0.0` no commit integrado, com SHA.
-5. Captura de `/targets` em `UP` e dashboard Grafana com dados reais.
+1. PR da refatoração e execução verde de *Actions* no evento `pull_request`.
+2. Execução verde do deploy na `main` e URL pública da aplicação.
+3. Tag `2.0.0` no commit integrado, com SHA.
+4. Captura de `/targets` em `UP` e dashboard Grafana com dados reais.
