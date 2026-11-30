@@ -33,6 +33,16 @@ Parameters:
     Type: String
     Default: db.t4g.micro
 
+# NatLigado=nao não entra aqui: é o modo desligado, e quem depende do NAT (Bedrock e WebSocket)
+# é a stack da aplicação, que estas regras não enxergam.
+Rules:
+  UsuariosDistintos:
+    Assertions:
+      # Com o mesmo nome, o preparar-banco.sh daria rds_iam ao usuário mestre, que perderia o login
+      # por senha usado nas migrações, e a aplicação rodaria com permissão de apagar revisoes (RN04).
+      - Assert: !Not [!Equals [!Ref UsuarioMestre, !Ref UsuarioAplicacao]]
+        AssertDescription: UsuarioAplicacao precisa ser diferente de UsuarioMestre.
+
 Conditions:
   ComNat: !Equals [!Ref NatLigado, 'sim']
 

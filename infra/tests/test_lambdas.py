@@ -84,17 +84,19 @@ class TestLambdas(unittest.TestCase):
         texto = "Primeira ideia do texto. Segunda frase da introdução.\n\nUm argumento sem exemplo."
         bedrock = MagicMock()
         bedrock.converse.return_value = resposta_ferramenta({"itens": [
-            {"codigo": "ARGUMENTO_SEM_SUSTENTACAO", "paragrafo": 2},
+            {"codigo": "ARGUMENTO_SEM_SUSTENTACAO", "paragrafo": 2, "frase": 1},
             {"codigo": "FRASE_LONGA", "paragrafo": 1, "frase": 2},
-            {"codigo": "ARGUMENTO_SEM_SUSTENTACAO", "paragrafo": 2}]})
+            {"codigo": "ARGUMENTO_SEM_SUSTENTACAO", "paragrafo": 2, "frase": 1}]})
         with patch.object(processador.boto3, "client", return_value=bedrock), patch.dict(os.environ, {"BEDROCK_MODEL_ID": "modelo"}):
             saida = processador.analisar(texto)
         self.assertEqual(saida, [
-            f"Parágrafo 2 — “Um argumento sem exemplo.”: {processador.ITENS['ARGUMENTO_SEM_SUSTENTACAO']['texto']}",
+            f"Parágrafo 2, frase 1 — “Um argumento sem exemplo.”: {processador.ITENS['ARGUMENTO_SEM_SUSTENTACAO']['texto']}",
             f"Parágrafo 1, frase 2 — “Segunda frase da introdução.”: {processador.ITENS['FRASE_LONGA']['texto']}"])
         pedido = bedrock.converse.call_args.kwargs["messages"][0]["content"][0]["text"]
         self.assertIn("[P1F2, 4 palavras] Segunda frase da introdução.", pedido)
         self.assertIn("[P2F1, 4 palavras] Um argumento sem exemplo.", pedido)
+        self.assertIn("- FRASE_LONGA (indique a frase): ", pedido)
+        self.assertIn("- INTRODUCAO_APRESENTA_TEMA: ", pedido)
         config = bedrock.converse.call_args.kwargs["toolConfig"]
         self.assertEqual(config["toolChoice"], {"tool": {"name": processador.FERRAMENTA}})
         esquema = config["tools"][0]["toolSpec"]["inputSchema"]["json"]["properties"]["itens"]
@@ -125,8 +127,8 @@ class TestLambdas(unittest.TestCase):
     def test_analise_descarta_item_em_posicao_sem_sentido(self):
         texto = "Introdução do texto.\n\nConclusão do texto."
         casos = [
-            ({"itens": [{"codigo": "CONCLUSAO_RETOMA_TESE", "paragrafo": 1}, {"codigo": "FRASE_LONGA", "paragrafo": 2}]},
-             [f"Parágrafo 2 — “Conclusão do texto.”: {processador.ITENS['FRASE_LONGA']['texto']}"]),
+            ({"itens": [{"codigo": "CONCLUSAO_RETOMA_TESE", "paragrafo": 1}, {"codigo": "FRASE_LONGA", "paragrafo": 2, "frase": 1}]},
+             [f"Parágrafo 2, frase 1 — “Conclusão do texto.”: {processador.ITENS['FRASE_LONGA']['texto']}"]),
             ({"itens": [{"codigo": "LIGACAO_ENTRE_PARAGRAFOS", "paragrafo": 1}, {"codigo": "TEXTO_SEM_DIVISAO", "paragrafo": 1}]},
              [processador.RESERVA]),
         ]
@@ -134,6 +136,32 @@ class TestLambdas(unittest.TestCase):
             bedrock = MagicMock(); bedrock.converse.return_value = resposta_ferramenta(entrada)
             with self.subTest(entrada=entrada), patch.object(processador.boto3, "client", return_value=bedrock), patch.dict(os.environ, {"BEDROCK_MODEL_ID": "modelo"}):
                 self.assertEqual(processador.analisar(texto), esperado)
+
+    def test_analise_descarta_item_de_frase_sem_a_frase(self):
+        # Revisão do PR #136: sem a frase, o trecho citado seria a primeira frase do parágrafo, que pode não ser a apontada.
+        self.assertTrue(all(item["alvo"] in {"FRASE", "PARAGRAFO", "TEXTO"} for item in processador.ITENS.values()))
+        texto = "Introdução curta. Uma frase longa demais.\n\nConclusão do texto."
+        casos = [
+            ({"itens": [{"codigo": "FRASE_LONGA", "paragrafo": 1}, {"codigo": "PONTUACAO", "paragrafo": 1, "frase": 2}]},
+             [f"Parágrafo 1, frase 2 — “Uma frase longa demais.”: {processador.ITENS['PONTUACAO']['texto']}"]),
+            ({"itens": [{"codigo": "FRASE_LONGA", "paragrafo": 1}]}, [processador.RESERVA]),
+            # Item do parágrafo que vem com frase: a frase é ignorada, e o trecho é o início do parágrafo.
+            ({"itens": [{"codigo": "INTRODUCAO_APRESENTA_TEMA", "paragrafo": 1, "frase": 2}]},
+             [f"Parágrafo 1 — “Introdução curta.”: {processador.ITENS['INTRODUCAO_APRESENTA_TEMA']['texto']}"]),
+        ]
+        for entrada, esperado in casos:
+            bedrock = MagicMock(); bedrock.converse.return_value = resposta_ferramenta(entrada)
+            with self.subTest(entrada=entrada), patch.object(processador.boto3, "client", return_value=bedrock), patch.dict(os.environ, {"BEDROCK_MODEL_ID": "modelo"}):
+                self.assertEqual(processador.analisar(texto), esperado)
+
+    def test_banco_usa_timeout_de_conexao_configuravel(self):
+        comum = importlib.import_module("comum")
+        ambiente = {"DB_HOST": "banco.exemplo", "DB_USER": "app", "DB_NAME": "entrelinhas", "DB_CA_PATH": "ca.pem"}
+        for extra, esperado in [({}, 10), ({"DB_CONNECT_TIMEOUT": "3"}, 3)]:
+            with self.subTest(extra=extra), patch.object(comum.boto3, "client"), patch.object(comum.psycopg, "connect") as conectar, patch.dict(os.environ, {**ambiente, **extra}, clear=True):
+                comum.banco()
+            self.assertEqual(conectar.call_args.kwargs["connect_timeout"], esperado)
+            self.assertEqual(conectar.call_args.kwargs["sslmode"], "verify-full")
 
     def test_pedido_ao_modelo_nao_contem_identificador_do_estudante_RNF04(self):
         tabela = MagicMock(); tabela.get_item.return_value = {}

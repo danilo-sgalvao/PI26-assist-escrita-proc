@@ -26,6 +26,8 @@ export PGUSER="$(printf '%s' "$CREDENCIAIS" | python3 -c 'import json,sys; print
 export PGPASSWORD="$(printf '%s' "$CREDENCIAIS" | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')"
 export PGHOST="$HOST" PGDATABASE="$BANCO" PGSSLMODE=verify-full PGSSLROOTCERT="$INFRA/lambdas/rds-global-bundle.pem"
 
+# Sem tabela de histórico, todas as migrações rodam a cada execução. Até a ferramenta de migração
+# da T73 (#79), cada uma precisa poder rodar de novo sem erro (por exemplo, com IF NOT EXISTS).
 for migracao in "$INFRA"/migrations/*.sql; do
   echo "Aplicando $(basename "$migracao")"
   psql -v ON_ERROR_STOP=1 -q -f "$migracao"
