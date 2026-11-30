@@ -168,7 +168,7 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
 - **Defeito conhecido, DEF-002 (issue #137, aberta em 30/11/2026):** a tela de escrita (`frontend/src/pages/Escrita.tsx`) tenta reconectar o WebSocket a cada 15 s, sem fim, com o mesmo access token, que vence em 1 h. Uma aba esquecida aberta gerou cerca de 9 mil chamadas recusadas ao autorizador entre 27 e 29/11. Pela leitura do código, a consulta a cada 10 s também falha em silêncio quando o ID token vence. O próximo número livre é DEF-003.
 - **Limitações operacionais** (detalhes no `infra/README.md`): S3 e PostgreSQL não formam transação, então pode sobrar registro em `PROCESSANDO`; a DLQ precisa de monitoramento; a notificação por WebSocket pode se repetir ou se perder.
 - **Tarefas e issues:**
-  - **T01–T65 (issues #5–#66):** foram escritas e estimadas para a arquitetura anterior e vão ser fechadas, cada uma apontando para a issue nova que a absorve.
+  - **T01–T65 (issues #5–#66):** foram escritas e estimadas para a arquitetura anterior. Em 30/11/2026, foram fechadas com um comentário que aponta a issue nova que absorve cada uma: T06 (#10) e T10 (#14) como concluídas, e as demais como *not planned*. Só a T05 (#9) continua aberta, à espera do PR #135, que usa "Fecha #9" e não vai fechá-la sozinho.
   - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas do backlog do PR #69, mais T125 (#138) e T126 (#139). As issues novas foram revisadas em 30/11/2026.
   - **Commits de 11/11/2026:** entraram direto no `main`, sem PR e sem citar issue.
   - **PRs #1–#3** (backend Spring e base RAG): fechados com comentário em 29/11/2026.
