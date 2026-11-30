@@ -20,7 +20,7 @@ def lambda_handler(event, context):
                 conn.execute("INSERT INTO conexoes (connection_id, aluno_sub) VALUES (%s,%s) ON CONFLICT (connection_id) DO UPDATE SET aluno_sub=EXCLUDED.aluno_sub", (connection_id, aluno))
             else:
                 conn.execute("DELETE FROM conexoes WHERE connection_id=%s", (connection_id,))
-    except Exception:
-        log.error("Falha no gerenciamento da conexão", exc_info=False)
+    except Exception as erro:
+        log.error("Falha no gerenciamento da conexão", extra={"rota": route, "erro": type(erro).__name__})
         return {"statusCode": 503}
     return {"statusCode": 200}

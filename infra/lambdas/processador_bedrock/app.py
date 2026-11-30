@@ -202,10 +202,13 @@ def processar(bucket, chave, versao, producao):
 def lambda_handler(event, context):
     falhas = []
     for registro in event.get("Records", []):
+        producao = None
         try:
             for dados in ler_eventos_s3(registro["body"]):
+                producao = dados[3]
                 processar(*dados)
-        except Exception:
-            log.error("Falha no processamento de mensagem", exc_info=False)
+                log.info("Revisão concluída", extra={"id_producao": producao})
+        except Exception as erro:
+            log.error("Falha no processamento de mensagem", extra={"id_producao": producao, "id_mensagem": registro.get("messageId"), "erro": type(erro).__name__})
             falhas.append({"itemIdentifier": registro["messageId"]})
     return {"batchItemFailures": falhas}

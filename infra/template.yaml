@@ -26,8 +26,18 @@ Parameters:
   BedrockModelArn:
     Type: String
     Description: ARN de modelo Bedrock autorizado para Converse
+  RetencaoLogs:
+    Type: Number
+    Default: 30
+    AllowedValues: [7, 14, 30, 60, 90]
+    Description: Dias de retenção dos logs das Lambdas
+  EmailAlarmes:
+    Type: String
+    Default: ''
+    Description: E-mail que recebe os alarmes; vazio não cria a assinatura. Não versionar o endereço.
 
 Conditions:
+  AvisaPorEmail: !Not [!Equals [!Ref EmailAlarmes, '']]
   UsaOrigemPersonalizada: !Not [!Equals [!Ref FrontendOrigin, '']]
 
 Globals:
@@ -35,6 +45,12 @@ Globals:
     Runtime: python3.12
     Timeout: 30
     MemorySize: 256
+    Tracing: Active
+    LoggingConfig:
+      LogFormat: JSON
+      ApplicationLogLevel: INFO
+      SystemLogLevel: INFO
+      LogGroup: !Ref GrupoLogs
     Environment:
       Variables:
         DB_HOST: !Ref DatabaseHost
@@ -65,6 +81,9 @@ Resources:
   ApiRest:
     Type: AWS::Serverless::Api
     Properties:
+      # O nome é a dimensão da métrica da API: sem o nome da stack, os ambientes se misturariam.
+      Name: !Sub '${AWS::StackName}-rest'
+      TracingEnabled: true
       StageName: v1
       # Sem esta opção, o SAM ignora os eventos Api das funções quando há DefinitionBody e a API fica só com /saude.
       MergeDefinitions: true
@@ -93,7 +112,7 @@ Resources:
       DefinitionBody:
         swagger: '2.0'
         info:
-          title: Assistente de Escrita
+          title: !Sub '${AWS::StackName}-rest'
           version: '1.0'
         paths:
           /saude:
@@ -490,7 +509,194 @@ Resources:
       AuthorizationType: NONE
       Target: !Join ['/', ['integrations', !Ref IntegracaoConexao]]
 
+  # Observabilidade (T106). Um grupo de logs por stack, com retenção. Não usa /aws/lambda/<função>:
+  # nas stacks já implantadas esses grupos existem fora do CloudFormation, e a criação falharia.
+  GrupoLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/entrelinhas/${AWS::StackName}/lambdas'
+      RetentionInDays: !Ref RetencaoLogs
+
+  TopicoAlarmes:
+    Type: AWS::SNS::Topic
+
+  AssinaturaAlarmes:
+    Type: AWS::SNS::Subscription
+    Condition: AvisaPorEmail
+    Properties:
+      Protocol: email
+      Endpoint: !Ref EmailAlarmes
+      TopicArn: !Ref TopicoAlarmes
+
+  # Os handlers tratam as exceções (503 ou batchItemFailures), e a métrica Errors da Lambda não as vê.
+  # O filtro conta os erros registrados pela aplicação. Erros do autorizador ficam de fora: todo token
+  # vencido vira "Unauthorized", o que é recusa esperada, e não falha.
+  FiltroErros:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref GrupoLogs
+      FilterPattern: '{ ($.level = "ERROR") && ($.logger = "*.app") }'
+      MetricTransformations:
+        - MetricNamespace: Entrelinhas
+          MetricName: !Sub '${AWS::StackName}-erros'
+          MetricValue: '1'
+
+  AlarmeErrosAplicacao:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Erro tratado e registrado por uma Lambda
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: Entrelinhas
+      MetricName: !Sub '${AWS::StackName}-erros'
+      Statistic: Sum
+      Period: 300
+      Threshold: 1
+
+  AlarmeErrosIngestao:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Exceção não tratada, tempo esgotado ou falta de memória na Lambda Ingestao
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref Ingestao
+      Statistic: Sum
+      Period: 60
+      Threshold: 1
+
+  AlarmeErrosConsulta:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Exceção não tratada, tempo esgotado ou falta de memória na Lambda Consulta
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref Consulta
+      Statistic: Sum
+      Period: 60
+      Threshold: 1
+
+  AlarmeErrosConexao:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Exceção não tratada, tempo esgotado ou falta de memória na Lambda Conexao
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref Conexao
+      Statistic: Sum
+      Period: 60
+      Threshold: 1
+
+  AlarmeErrosProcessador:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Exceção não tratada, tempo esgotado ou falta de memória na Lambda Processador
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref Processador
+      Statistic: Sum
+      Period: 60
+      Threshold: 1
+
+  AlarmeApi5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Resposta 5xx na API REST
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/ApiGateway
+      MetricName: 5XXError
+      Dimensions:
+        - Name: ApiName
+          Value: !Sub '${AWS::StackName}-rest'
+        - Name: Stage
+          Value: v1
+      Statistic: Sum
+      Period: 300
+      Threshold: 1
+
+  AlarmeDlq:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Há mensagem na fila de falhas (ver docs/operacao/runbook.md)
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FilaFalhas.QueueName
+      Statistic: Maximum
+      Period: 60
+      Threshold: 1
+
+  AlarmeFilaParada:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A mensagem mais antiga espera há mais de 5 minutos
+      AlarmActions: [!Ref TopicoAlarmes]
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FilaRevisoes.QueueName
+      Statistic: Maximum
+      Period: 60
+      Threshold: 300
+
+  Painel:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}'
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "API: chamadas e 5xx", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+            "metrics": [["AWS/ApiGateway", "Count", "ApiName", "${AWS::StackName}-rest", "Stage", "v1"], [".", "5XXError", ".", ".", ".", "."]]}},
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "API: latência p90 (ms)", "region": "${AWS::Region}", "stat": "p90", "period": 300,
+            "metrics": [["AWS/ApiGateway", "Latency", "ApiName", "${AWS::StackName}-rest", "Stage", "v1"]]}},
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "Processador: duração p90 (ms)", "region": "${AWS::Region}", "stat": "p90", "period": 300,
+            "metrics": [["AWS/Lambda", "Duration", "FunctionName", "${Processador}"]]}},
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "Filas", "region": "${AWS::Region}", "stat": "Maximum", "period": 60,
+            "metrics": [["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${FilaRevisoes.QueueName}"], ["...", "${FilaFalhas.QueueName}"]]}}
+        ]}
+
 Outputs:
+  GrupoLogs:
+    Value: !Ref GrupoLogs
+  TopicoAlarmes:
+    Value: !Ref TopicoAlarmes
   UrlFrontend:
     Value: !Sub 'https://${DistribuicaoFrontend.DomainName}'
   BucketFrontend:

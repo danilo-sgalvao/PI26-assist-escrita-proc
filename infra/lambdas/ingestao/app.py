@@ -41,7 +41,8 @@ def lambda_handler(event, context):
                          (producao, aluno, chave, "PROCESSANDO"))
         boto3.client("s3").put_object(Bucket=os.environ["BUCKET_REDACOES"], Key=chave,
                                       Body=dados["texto"].encode("utf-8"), ContentType="text/plain; charset=utf-8")
-    except Exception:
-        log.error("Falha ao registrar submissão", exc_info=False)
+    except Exception as erro:
+        log.error("Falha ao registrar submissão", extra={"id_producao": producao, "erro": type(erro).__name__})
         return resposta(503, {"mensagem": "Não foi possível registrar a submissão."})
+    log.info("Submissão registrada", extra={"id_producao": producao})
     return resposta(202, {"id_producao": producao, "status": "PROCESSANDO"})
