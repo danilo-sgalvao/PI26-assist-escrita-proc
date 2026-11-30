@@ -1,0 +1,154 @@
+name: Deploy da SPA
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma publicação deve terminar antes da próxima; nunca interromper um upload em andamento.
+concurrency:
+  group: spa-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Confere ref integrada
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Aceita somente main ou tag SemVer integrada
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+              echo "Use uma tag SemVer no formato vX.Y.Z." >&2; exit 1;
+            }
+          elif [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "A execução manual deve partir da main." >&2
+            exit 1
+          fi
+          git fetch origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD origin/main || {
+            echo "O commit precisa estar integrado à main." >&2; exit 1;
+          }
+
+  frontend:
+    name: Frontend (lint, testes e build)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:coverage
+      - name: Confere configuração da SPA
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_WEBSOCKET_URL: ${{ vars.VITE_WEBSOCKET_URL }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
+        run: |
+          for value in "$VITE_API_URL" "$VITE_WEBSOCKET_URL" "$VITE_COGNITO_CLIENT_ID"; do
+            test -n "$value" || { echo "Configure as três variáveis VITE_* do repositório." >&2; exit 1; }
+          done
+      - name: Build da SPA
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_WEBSOCKET_URL: ${{ vars.VITE_WEBSOCKET_URL }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
+          VITE_COGNITO_REGION: us-east-2
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+
+  python:
+    name: Python (análise estática e testes)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: infra/lambdas/requirements.txt
+      - run: |
+          python -m pip install -r infra/lambdas/requirements.txt
+          python -m pip install ruff==0.17.6 bandit==1.9.4
+      - run: ruff check infra/ --output-format github
+      - run: bandit -r infra/lambdas
+      - run: python -m unittest discover -s infra/tests -v
+
+  infra:
+    name: Infra (SAM lint)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - run: sam validate --lint --template-file infra/template.yaml --region us-east-2
+
+  deploy:
+    name: Publica SPA
+    needs: [frontend, python, infra]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Confere destino e papel OIDC
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          for value in "$AWS_ROLE_ARN" "$FRONTEND_BUCKET" "$DISTRIBUTION_ID"; do
+            test -n "$value" || { echo "Configure as variáveis de destino no ambiente production." >&2; exit 1; }
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-2
+      - name: Publica assets com cache imutável
+        env:
+          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+        run: |
+          aws s3 cp frontend/dist/assets "s3://$FRONTEND_BUCKET/assets" --recursive --exclude '*' --include '*.js' --content-type 'text/javascript; charset=utf-8' --cache-control 'public, max-age=31536000, immutable'
+          aws s3 cp frontend/dist/assets "s3://$FRONTEND_BUCKET/assets" --recursive --exclude '*' --include '*.css' --content-type 'text/css; charset=utf-8' --cache-control 'public, max-age=31536000, immutable'
+      - name: Publica favicon
+        env:
+          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+        run: aws s3 cp frontend/dist/favicon.svg "s3://$FRONTEND_BUCKET/favicon.svg" --content-type 'image/svg+xml' --cache-control 'public, max-age=86400'
+      - name: Publica índice por último
+        env:
+          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+        run: aws s3 cp frontend/dist/index.html "s3://$FRONTEND_BUCKET/index.html" --content-type 'text/html; charset=utf-8' --cache-control 'no-cache'
+      - name: Invalida o CloudFront
+        env:
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
