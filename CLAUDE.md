@@ -53,16 +53,16 @@ O texto da POC é curto. O documento complementar dela é https://www.gov.br/mec
 
 - Prazo de **6 semanas** até a entrega final; quatro integrantes.
 - Frontend em **React + TypeScript**.
-- Assistente baseado em **LLM acessado por API externa** (decisão B1, 29/10/2026, que substitui o "LLM local" do plano v1.1). Na implementação, o provedor é o **AWS Bedrock** (API Converse; o modelo é informado no deploy pelo parâmetro `BedrockModelArn`). A comparação prevista no spike T07 não foi feita, e o ADR-006 está no PR #2, ainda aberto. Valem três cuidados:
+- Assistente baseado em **LLM acessado por API externa** (decisão B1, 29/10/2026, que substitui o "LLM local" do plano v1.1). Na implementação, o provedor é o **AWS Bedrock** (API Converse; o modelo é informado no deploy pelo parâmetro `BedrockModelArn`). A comparação prevista no spike T07 não foi feita. O PR #2, com a versão antiga do ADR-006, foi fechado em 29/11/2026; o ADR-006 vai ser reescrito num PR novo, em `docs/arquitetura/adr/` (issue #73, T67). Valem três cuidados:
   - nunca enviar nome ou outros identificadores do aluno à API;
   - usar provedor que não treine com os dados;
   - o termo de ciência (RF21) informa o processamento externo.
-- Persistência e acesso a dados em **Python**, nas Lambdas (`psycopg` e `boto3`), **sem Java** (decisão de Danilo em 19/11/2026). Ela substitui a exigência de Java do enunciado e do plano; falta registrá-la em ADR, como pede o `infra/README.md`.
+- Persistência e acesso a dados em **Python**, nas Lambdas (`psycopg` e `boto3`), **sem Java** (decisão de Danilo em 19/11/2026). Ela substitui a exigência de Java do enunciado e do plano e já está aprovada, sem consulta pendente ao professor. O registro é o ADR-010, com a MUD-001, no PR #131 (issue #72, T66), ainda em revisão.
 - Similaridade (RF15) compara a produção com **textos internos** (outras produções da atividade) e com as **respostas do assistente** (decisão B2). Base externa e serviço antiplágio ficam como evolução futura (*Won't* nesta entrega), mesmo os stakeholders tendo citado produção externa.
 
 ## Arquitetura vigente (implementada)
 
-A arquitetura e o design já iniciados no repositório são os permanentes, mesmo onde diferem do plano v1.2 (decisão informada por Danilo em 16/11/2026; falta registrá-la em ADR/MUD). O diagrama `docs/arquitetura-aluno-processamento.png` é a referência. Ela substitui o "SPA + monólito modular Spring Boot" do plano.
+A arquitetura e o design já iniciados no repositório são os permanentes, mesmo onde diferem do plano v1.2 (decisão informada por Danilo em 16/11/2026; o registro é o ADR-010, no PR #131, ainda em revisão). O diagrama `docs/arquitetura-aluno-processamento.png` é a referência. Ela substitui o "SPA + monólito modular Spring Boot" do plano.
 
 - **Estilo:** serverless, assíncrono e orientado a eventos, na AWS, com a infraestrutura definida em AWS SAM (`infra/template.yaml`).
 - **Frontend:** SPA React 18 + TypeScript, com Vite, Vitest, Testing Library, ESLint e `wouter` para rotas; Node.js 22.22.2 ou superior. É publicada em um bucket S3 privado e entregue pelo CloudFront.
@@ -97,7 +97,7 @@ A arquitetura e o design já iniciados no repositório são os permanentes, mesm
   - fica na região `us-east-2`, a única do projeto AWS;
   - são duas stacks: `entrelinhas-base` (pré-requisitos) e `entrelinhas` (aplicação). A base é criada primeiro e apagada por último;
   - no primeiro deploy, o modelo foi o `amazon.nova-lite-v1:0`, o único modelo de texto da Amazon com chamada direta (*on-demand*) na região;
-  - na demonstração de 27/11/2026, a prévia da fatia 3 rodou numa terceira stack, `entrelinhas-f3`, que usa a mesma base. O Nova Lite não teve bom desempenho na orientação por trecho, e Danilo trocou o modelo pelo `mistral.mistral-large-3-675b-instruct` (também com chamada direta na região), que se saiu melhor. A escolha ainda precisa entrar no ADR-006 (PR #2) e passar pela avaliação da T94;
+  - na demonstração de 27/11/2026, a prévia da fatia 3 rodou numa terceira stack, `entrelinhas-f3`, que usa a mesma base. O Nova Lite não teve bom desempenho na orientação por trecho, e Danilo trocou o modelo pelo `mistral.mistral-large-3-675b-instruct` (também com chamada direta na região), que se saiu melhor. A escolha ainda precisa entrar no ADR-006 (issue #73) e passar pela avaliação da T94 (issue #100);
   - o estado e os resultados de cada implantação ficam em `infra/registro-implantacao.md`.
 
 ## Propostas do plano mestre (valem até virar ADR ou mudança aprovada)
@@ -140,6 +140,7 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
 - **Git:**
   - monorepo `frontend/`, `infra/`, `docs/` e `.github/` (CI);
   - GitHub Flow com branches `tipo/Txx-descricao` de no máximo 2 dias e squash merge;
+  - a `main` é protegida desde 29/11/2026: só entra por PR, com os três jobs da CI verdes, sem aprovação obrigatória (o anel de revisão vale por combinação da equipe); `force push` e exclusão são bloqueados, e só o administrador pode pular a regra, também por PR;
   - Conventional Commits em português citando a issue (`feat(apoio): valida limite de palavras (#26)`);
   - PR segue o modelo do Apêndice C do plano, com a seção "Design do incremento".
 - **Segredos:** nada de chaves, senhas ou tokens no repositório. As variáveis `VITE_*` do frontend são públicas no bundle.
@@ -164,9 +165,14 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
   - **Estado dos recursos:** desligados desde 29/11 (NAT removido e RDS parado; o RDS religa sozinho por volta de 06/12/2026). As stacks `entrelinhas-base`, `entrelinhas` e `entrelinhas-f3` foram mantidas.
 
   Os detalhes estão no registro de implantação.
-- **Defeito conhecido, ainda sem registro (próximo número: DEF-002):** a tela de escrita (`frontend/src/pages/Escrita.tsx`) tenta reconectar o WebSocket a cada 15 s, sem fim, com o mesmo access token, que vence em 1 h. Uma aba esquecida aberta gerou cerca de 9 mil chamadas recusadas ao autorizador entre 27 e 29/11.
+- **Defeito conhecido, DEF-002 (issue #137, aberta em 30/11/2026):** a tela de escrita (`frontend/src/pages/Escrita.tsx`) tenta reconectar o WebSocket a cada 15 s, sem fim, com o mesmo access token, que vence em 1 h. Uma aba esquecida aberta gerou cerca de 9 mil chamadas recusadas ao autorizador entre 27 e 29/11. Pela leitura do código, a consulta a cada 10 s também falha em silêncio quando o ID token vence. O próximo número livre é DEF-003.
 - **Limitações operacionais** (detalhes no `infra/README.md`): S3 e PostgreSQL não formam transação, então pode sobrar registro em `PROCESSANDO`; a DLQ precisa de monitoramento; a notificação por WebSocket pode se repetir ou se perder.
-- **Tarefas e issues:** T01–T65 foram escritas e estimadas para a arquitetura anterior e precisam de revisão. Os commits de 11/11/2026 entraram direto no `main`, sem PR e sem citar issue. Os PRs #1–#3, do backend Spring e da base RAG, continuam abertos.
+- **Tarefas e issues:**
+  - **T01–T65 (issues #5–#66):** foram escritas e estimadas para a arquitetura anterior e vão ser fechadas, cada uma apontando para a issue nova que a absorve.
+  - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas do backlog do PR #69, mais T125 (#138) e T126 (#139). As issues novas foram revisadas em 30/11/2026.
+  - **Commits de 11/11/2026:** entraram direto no `main`, sem PR e sem citar issue.
+  - **PRs #1–#3** (backend Spring e base RAG): fechados com comentário em 29/11/2026.
+  - **Palavra de fechamento:** "Fecha #n" não fecha issue no GitHub; use `Closes #n` (o modelo de PR ainda usa "Fecha", ver #139).
 - O **cronograma é fixo** (B12): 6 semanas, 10 h por pessoa por semana. A v1.2 tem 151 h de tarefas (a v1.1 tinha 144 h) e 5 h de reserva. A área B (frontend) só tem 0,5 h de reserva. Nenhuma área passa de 6,5 h de tarefas por semana. Essas horas foram estimadas para a arquitetura anterior.
 - **Prioridades (MoSCoW):**
   - *Must*: RF01–RF10, RF13, RF14, RF16, RF17, RF21, RF22;
