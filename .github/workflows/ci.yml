@@ -5,7 +5,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ['**']
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,17 +32,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:coverage
-      - name: Build da SPA
-        env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_WEBSOCKET_URL: ${{ vars.VITE_WEBSOCKET_URL }}
-          VITE_COGNITO_REGION: ${{ vars.AWS_REGION }}
-          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
-        run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist/
+      - run: npm run build
       - name: Publica relatório de cobertura
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -108,44 +98,4 @@ jobs:
         with:
           use-installer: true
       - name: Valida o template SAM
-        run: sam validate --lint --template-file infra/template.yaml --region "${{ vars.AWS_REGION }}"
-
-  deploy:
-    name: Entrega da SPA (main)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [frontend, python, infra]
-    runs-on: ubuntu-latest
-    environment: production
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Confere configuração
-        env:
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
-          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_WEBSOCKET_URL: ${{ vars.VITE_WEBSOCKET_URL }}
-          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
-        run: |
-          for value in "$AWS_REGION" "$AWS_ROLE_ARN" "$FRONTEND_BUCKET" "$DISTRIBUTION_ID" "$VITE_API_URL" "$VITE_WEBSOCKET_URL" "$VITE_COGNITO_CLIENT_ID"; do
-            test -n "$value" || { echo 'Configure todas as variáveis de entrega no repositório.' >&2; exit 1; }
-          done
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - name: Publica SPA
-        env:
-          FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
-        run: aws s3 sync frontend/dist/ "s3://$FRONTEND_BUCKET/" --delete
-      - name: Invalida cache
-        env:
-          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
-        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
+        run: sam validate --lint --template-file infra/template.yaml --region us-east-2

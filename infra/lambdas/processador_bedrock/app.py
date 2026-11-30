@@ -18,6 +18,7 @@ CATALOGO = json.loads((Path(__file__).with_name("catalogo.json")).read_text(enco
 ITENS = {item["codigo"]: item for item in CATALOGO["itens"]}
 RESERVA = CATALOGO["reserva"]
 PALAVRAS_DO_TRECHO = 12
+MAX_BYTES = 100_000
 # O modelo responde preenchendo uma ferramenta cujo esquema só aceita códigos do catálogo e números
 # de parágrafo e frase. O esquema orienta o modelo, mas a garantia é a conferência determinística
 # em conferir(): nada escrito pelo modelo chega ao estudante.
@@ -79,6 +80,15 @@ def trecho(frase):
     palavras = frase.split()
     inicio = " ".join(palavras[:PALAVRAS_DO_TRECHO])
     return inicio + ("…" if len(palavras) > PALAVRAS_DO_TRECHO else "")
+
+
+def ler_texto_s3(objeto):
+    """Lê no máximo um byte além do limite para detectar redações grandes sem carregar o objeto inteiro."""
+    with objeto["Body"] as stream:
+        dados = stream.read(MAX_BYTES + 1)
+    if len(dados) > MAX_BYTES:
+        raise ValueError("Redação excede limite")
+    return dados.decode("utf-8")
 
 
 def conferir(resposta, estrutura):
@@ -175,11 +185,7 @@ def processar(bucket, chave, versao, producao):
         raise ValueError("Versão divergente")
     if not existente:
         objeto = boto3.client("s3").get_object(Bucket=bucket, Key=chave, VersionId=versao)
-        with objeto["Body"] as stream:
-            dados = stream.read(100_001)
-        if len(dados) > 100_000:
-            raise ValueError("Redação excede limite")
-        sugestoes = analisar(dados.decode("utf-8"))
+        sugestoes = analisar(ler_texto_s3(objeto))
         try:
             tabela.put_item(Item={"id_producao": producao, "versao_s3": versao, "sugestoes": sugestoes}, ConditionExpression="attribute_not_exists(id_producao)")
         except tabela.meta.client.exceptions.ConditionalCheckFailedException:
