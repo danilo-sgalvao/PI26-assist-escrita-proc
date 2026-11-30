@@ -169,7 +169,7 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
 - **Limitações operacionais** (detalhes no `infra/README.md`): S3 e PostgreSQL não formam transação, então pode sobrar registro em `PROCESSANDO`; a DLQ precisa de monitoramento; a notificação por WebSocket pode se repetir ou se perder.
 - **Tarefas e issues:**
   - **T01–T65 (issues #5–#66):** foram escritas e estimadas para a arquitetura anterior. Em 30/11/2026, foram fechadas com um comentário que aponta a issue nova que absorve cada uma: T06 (#10) e T10 (#14) como concluídas, e as demais como *not planned*. Só a T05 (#9) continua aberta, à espera do PR #135, que usa "Fecha #9" e não vai fechá-la sozinho.
-  - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas do backlog do PR #69, mais T125 (#138) e T126 (#139). As issues novas foram revisadas em 30/11/2026.
+  - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas do backlog do PR #69, mais T125 (#138), T126 (#139) e T127 (#140). As issues novas foram revisadas em 30/11/2026, e as ressalvas das revisões dos PRs #132, #133 e #134, integrados sem elas, ficaram na #139, na #118, na #120 e na #140.
   - **Commits de 11/11/2026:** entraram direto no `main`, sem PR e sem citar issue.
   - **PRs #1–#3** (backend Spring e base RAG): fechados com comentário em 29/11/2026.
   - **Palavra de fechamento:** "Fecha #n" não fecha issue no GitHub; use `Closes #n` (o modelo de PR ainda usa "Fecha", ver #139).
