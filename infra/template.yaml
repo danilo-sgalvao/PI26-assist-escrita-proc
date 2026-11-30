@@ -35,6 +35,11 @@ Parameters:
     Type: String
     Default: ''
     Description: E-mail que recebe os alarmes; vazio não cria a assinatura. Não versionar o endereço.
+  TipoImplantacao:
+    Type: String
+    Default: AllAtOnce
+    AllowedValues: [AllAtOnce, Canary10Percent5Minutes, Linear10PercentEvery1Minute]
+    Description: Como o tráfego passa para a versão nova das Lambdas. Um alarme de erro durante a troca volta à versão anterior.
 
 Conditions:
   AvisaPorEmail: !Not [!Equals [!Ref EmailAlarmes, '']]
@@ -46,6 +51,9 @@ Globals:
     Timeout: 30
     MemorySize: 256
     Tracing: Active
+    # Cada deploy publica uma versão, e o alias "vivo" aponta para ela. Sem AllProperties, mudar só uma
+    # variável (por exemplo, o modelo do Bedrock) não publicaria versão, e o alias ficaria na antiga.
+    AutoPublishAlias: vivo
     LoggingConfig:
       LogFormat: JSON
       ApplicationLogLevel: INFO
@@ -339,6 +347,10 @@ Resources:
     Properties:
       CodeUri: lambdas/
       Handler: ingestao.app.lambda_handler
+      AutoPublishAliasAllProperties: true
+      DeploymentPreference:
+        Type: !Ref TipoImplantacao
+        Alarms: [!Ref AlarmeErrosIngestao]
       VpcConfig:
         SubnetIds: !Ref PrivateSubnets
         SecurityGroupIds: !Ref LambdaSecurityGroups
@@ -369,6 +381,10 @@ Resources:
     Properties:
       CodeUri: lambdas/
       Handler: consulta.app.lambda_handler
+      AutoPublishAliasAllProperties: true
+      DeploymentPreference:
+        Type: !Ref TipoImplantacao
+        Alarms: [!Ref AlarmeErrosConsulta]
       VpcConfig:
         SubnetIds: !Ref PrivateSubnets
         SecurityGroupIds: !Ref LambdaSecurityGroups
@@ -399,6 +415,10 @@ Resources:
     Properties:
       CodeUri: lambdas/
       Handler: conexao_websocket.app.lambda_handler
+      AutoPublishAliasAllProperties: true
+      DeploymentPreference:
+        Type: !Ref TipoImplantacao
+        Alarms: [!Ref AlarmeErrosConexao]
       VpcConfig:
         SubnetIds: !Ref PrivateSubnets
         SecurityGroupIds: !Ref LambdaSecurityGroups
@@ -414,6 +434,7 @@ Resources:
     Properties:
       CodeUri: lambdas/
       Handler: autorizador.app.lambda_handler
+      AutoPublishAliasAllProperties: true
       Environment:
         Variables:
           COGNITO_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Identidade}'
@@ -424,6 +445,10 @@ Resources:
     Properties:
       CodeUri: lambdas/
       Handler: processador_bedrock.app.lambda_handler
+      AutoPublishAliasAllProperties: true
+      DeploymentPreference:
+        Type: !Ref TipoImplantacao
+        Alarms: [!Ref AlarmeErrosProcessador]
       Timeout: 30
       VpcConfig:
         SubnetIds: !Ref PrivateSubnets
@@ -465,7 +490,7 @@ Resources:
     Properties:
       ApiId: !Ref ApiWebSocket
       IntegrationType: AWS_PROXY
-      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Conexao.Arn}/invocations'
+      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Conexao.Alias}/invocations'
 
   AutorizadorWebSocket:
     Type: AWS::ApiGatewayV2::Authorizer
@@ -474,13 +499,13 @@ Resources:
       Name: cognito-token
       AuthorizerType: REQUEST
       IdentitySource: ['route.request.querystring.token']
-      AuthorizerUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Autorizador.Arn}/invocations'
+      AuthorizerUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Autorizador.Alias}/invocations'
 
   PermissaoAutorizador:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref Autorizador
+      FunctionName: !Ref Autorizador.Alias
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ApiWebSocket}/authorizers/*'
 
@@ -488,7 +513,7 @@ Resources:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref Conexao
+      FunctionName: !Ref Conexao.Alias
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ApiWebSocket}/*'
 
