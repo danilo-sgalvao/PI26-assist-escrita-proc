@@ -11,6 +11,7 @@ O template provisiona Cognito, REST API, WebSocket, S3 privado e versionado, Clo
 3. O processador divide a redação em parágrafos e frases. Ao Bedrock vão o texto numerado (`[P<parágrafo>F<frase>, <n> palavras]`) e o catálogo de orientações (`lambdas/processador_bedrock/catalogo.json`), sem nome, e-mail ou identificador do aluno (decisão D1). O modelo responde por uma ferramenta obrigatória (*tool use*), cujo esquema só aceita de um a três códigos do catálogo, cada um com o parágrafo e, se for o caso, a frase. A garantia está na conferência determinística do código, não no esquema:
    - ela recusa a resposta com código fora do catálogo ou posição inexistente;
    - ela descarta itens em posição incoerente, como uma introdução fora do primeiro parágrafo;
+   - ela descarta o item de frase que vem sem a frase (o campo `alvo` do catálogo diz quais itens são de frase);
    - uma resposta fora do formato vira a orientação de reserva (FA02), sem expor o que o modelo escreveu;
    - um texto em um único parágrafo sempre recebe `TEXTO_SEM_DIVISAO`.
 

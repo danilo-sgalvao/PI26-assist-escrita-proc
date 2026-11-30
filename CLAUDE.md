@@ -85,6 +85,7 @@ A arquitetura e o design já iniciados no repositório são os permanentes, mesm
   - **A conferência determinística no código:**
     - recusa a resposta com código fora do catálogo ou posição inexistente;
     - descarta itens em posição incoerente (por exemplo, introdução fora do primeiro parágrafo);
+    - descarta o item que trata de uma frase e vem sem ela;
     - transforma resposta fora do formato na orientação de reserva (FA02), sem mostrar o que o modelo escreveu.
   - **O que o aluno lê:** só o texto do catálogo, com a localização e o início do próprio trecho (até 12 palavras).
 
