@@ -1,6 +1,6 @@
 # Conformidade do PI26 com Manutenção de Software
 
-Versão: 1.1 · Data: 30/11/2026 (versão inicial: 25/11/2026) · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: pendente · Estado: rascunho para a equipe
+Versão: 1.2 · Data: 30/11/2026 (versão inicial: 25/11/2026) · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: Danilo Galvão · Estado: rascunho para a equipe
 
 Projeto avaliado: **Assistente de Escrita Processual — Grupo 8** (POC 2.2). As situações foram reavaliadas em 30/11/2026 sobre a `main` (commit `4aa9457`, PR #136).
 
@@ -40,8 +40,8 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 
 | # | O que se espera ver no projeto | Evidência hoje | Situação |
 |---|---|---|---|
-| M01 | Cada mudança classificada numa das categorias da ISO 14764 / SWEBOK 7.1.6 (corretiva, preventiva, adaptativa, aditiva, perfectiva, emergencial) | Os modelos de issue e de PR pedem a categoria (PR #132). Há registros classificados: DEF-001 (corretiva, `docs/manutencao/`), DEF-002 (corretiva, issue #137) e MUD-001 (adaptativa, PR #131, em revisão). As mudanças anteriores ao processo não foram classificadas | 🟡 |
-| M02 | Pelo menos um exemplo real de **cada** categoria exigida pela C4 (corretiva, adaptativa, preventiva, aditiva) executado e documentado | **Corretiva:** feita e documentada (DEF-001, PR #133). **Adaptativa:** troca de Java/Spring por Lambdas Python + AWS SAM, com registro em revisão (ADR-010 e MUD-001, PR #131). Faltam a preventiva (T107) e a aditiva (T83) registradas | 🟡 |
+| M01 | Cada mudança classificada numa das categorias da ISO 14764 / SWEBOK 7.1.6 (corretiva, preventiva, adaptativa, aditiva, perfectiva, emergencial) | Os modelos de issue e de PR pedem a categoria (PR #132). Há registros classificados: DEF-001 (corretiva, `docs/manutencao/`), DEF-002 (corretiva, issue #137) e MUD-001 (adaptativa, PR #131). As mudanças anteriores ao processo não foram classificadas | 🟡 |
+| M02 | Pelo menos um exemplo real de **cada** categoria exigida pela C4 (corretiva, adaptativa, preventiva, aditiva) executado e documentado | **Corretiva:** feita e documentada (DEF-001, PR #133). **Adaptativa:** troca de Java/Spring por Lambdas Python + AWS SAM, registrada no ADR-010 e na MUD-001 (PR #131). Faltam a preventiva (T107) e a aditiva (T83) registradas | 🟡 |
 | M03 | Discussão das leis de Lehman aplicada ao projeto (crescimento contínuo, complexidade crescente) | Nada | ❌ |
 
 ### 3.2 Manutenibilidade e métricas
@@ -70,7 +70,7 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 |---|---|---|---|
 | M14 | **Rastreabilidade bidirecional** requisito ↔ código ↔ teste | Convenção definida (o nome do teste cita o CA, ex.: `deveRejeitarEdicaoAposSubmissao_CA14_2`), mas os testes atuais não seguem a convenção e não há matriz RF → arquivo → teste | 🟡 |
 | M15 | Compreensão de programa / engenharia reversa: documentar a arquitetura **como implementada** | `docs/arquitetura-aluno-processamento.png` e `infra/README.md` descrevem o fluxo real. O plano v1.2 ainda descreve outra arquitetura (monólito Spring) | 🟡 |
-| M16 | **Reengenharia** registrada: decisão de sair de monólito Java para serverless Python | ADR-010 e MUD-001 escritos, em revisão no PR #131 | 🟡 |
+| M16 | **Reengenharia** registrada: decisão de sair de monólito Java para serverless Python | `docs/arquitetura/adr/ADR-010-reengenharia-serverless-python.md` e `docs/manutencao/MUD-001-reengenharia-serverless.md`, aceitos e integrados no PR #131 | ✅ |
 | M17 | Refatoração com testes de proteção | Nenhuma refatoração registrada | ❌ |
 | M18 | Estimativa de custo e prazo de mudança | O plano estima tarefas em horas (seção 8). Não há estimativa por pedido de mudança | 🟡 |
 | M19 | Ameaças à segurança durante a manutenção (SWEBOK 7 e 13) | Pontos fortes: autenticação IAM no PostgreSQL com TLS `verify-full`, consultas parametrizadas, controle de dono no GET, bandit na CI e seção de segurança no modelo de PR. Com a decisão D1 (PR #136), o texto do aluno passa a ir ao modelo, sem identificadores, e a saída fica fechada no catálogo, com conferência determinística no código. Falta varredura de dependências (Dependabot, `pip-audit`, `npm audit`; T115) | 🟡 |
@@ -83,15 +83,14 @@ Legenda de situação: ✅ atende · 🟡 parcial · ❌ não atende · ➖ não
 | C1 Planejar a sustentação | 🟡 | Documento de sustentação: quem mantém, como, por quanto tempo, com quais SLAs e dados de operação (ver T-M04) |
 | C2 Transição para produção | 🟡 | Existe roteiro `sam validate/build/deploy`. Falta checklist de transição, smoke test e rollback ensaiado (alinhar com o doc de Implantação) |
 | C3 Suporte e registro de pedidos de mudança | 🟡 | Modelos de issue, rótulos e processo em uso (PR #132). Falta o quadro de manutenção (T70) |
-| C4 Manutenção corretiva, adaptativa, preventiva e aditiva | 🟡 | Corretiva feita (DEF-001). Fechar o registro da adaptativa (PR #131) e executar a preventiva e a aditiva, com issue, PR, teste de regressão e nota de release |
+| C4 Manutenção corretiva, adaptativa, preventiva e aditiva | 🟡 | Corretiva (DEF-001) e adaptativa (MUD-001) registradas. Falta executar a preventiva e a aditiva, com issue, PR, teste de regressão e nota de release |
 
 ## 4. Lacunas mais importantes
 
-1. **Faltam duas das quatro categorias de manutenção.** A corretiva está registrada (DEF-001) e a adaptativa está em revisão (PR #131). Faltam a preventiva (T107) e a aditiva (T83). A disciplina avalia o *processo*: sem registro, a manutenção feita fica invisível.
-2. **O registro da reengenharia Java → Python/serverless ainda não está na `main`.** É a mudança mais relevante do projeto e a melhor evidência de manutenção adaptativa. A decisão (Danilo, 19/11/2026) já está aprovada; o ADR-010 e a MUD-001 estão em revisão no PR #131.
-3. **A regressão automática não cobre a integração.** A CI roda os testes em todo PR, mas o teste integrado com PostgreSQL é pulado nela, e o contrato do template não é testado (issue #140).
-4. **Documentação desatualizada em relação ao código.** O plano v1.2 descreve Spring Boot, Flyway e Docker Compose. O código usa Lambdas, SAM e migração SQL manual. Alinhar isso é, em si, uma manutenção perfectiva de documentação.
-5. **Defeito aberto:** o DEF-002 (issue #137) deixa a tela de escrita reconectando o WebSocket sem fim depois que a sessão vence. O defeito citado antes neste item (`/api/health`) foi corrigido e registrado como DEF-001 (PR #133).
+1. **Faltam duas das quatro categorias de manutenção.** A corretiva (DEF-001) e a adaptativa (MUD-001) estão registradas. Faltam a preventiva (T107) e a aditiva (T83). A disciplina avalia o *processo*: sem registro, a manutenção feita fica invisível.
+2. **A regressão automática não cobre a integração.** A CI roda os testes em todo PR, mas o teste integrado com PostgreSQL é pulado nela, e o contrato do template não é testado (issue #140).
+3. **Documentação desatualizada em relação ao código.** O plano v1.2 descreve Spring Boot, Flyway e Docker Compose. O código usa Lambdas, SAM e migração SQL manual. Alinhar isso é, em si, uma manutenção perfectiva de documentação.
+4. **Defeito aberto:** o DEF-002 (issue #137) deixa a tela de escrita reconectando o WebSocket sem fim depois que a sessão vence. O defeito citado antes neste item (`/api/health`) foi corrigido e registrado como DEF-001 (PR #133).
 
 ## 5. TODO
 
@@ -99,10 +98,10 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 - [x] **T-M01 (P1)** *(feito no PR #132; ajustes na issue #139)* Criar `docs/manutencao/processo-de-manutencao.md`: fluxo pedido → análise de impacto → aprovação → implementação → regressão → implantação → fechamento, com papéis do anel A→B→C→D.
 - [x] **T-M02 (P1)** *(feito no PR #132)* Criar templates `.github/ISSUE_TEMPLATE/defeito.yml` e `mudanca.yml` com campos: categoria ISO 14764, motivo, RF/RN afetado, impacto (código, dados, docs, testes), estimativa, decisão, responsável.
-- [ ] **T-M03 (P1)** *(em revisão no PR #131)* Escrever **ADR-010 — Migração do backend de Spring/Java para AWS Lambda/Python**: contexto, alternativas, decisão, consequências, impacto na ERS e no plano.
+- [x] **T-M03 (P1)** *(feito no PR #131)* Escrever **ADR-010 — Migração do backend de Spring/Java para AWS Lambda/Python**: contexto, alternativas, decisão, consequências, impacto na ERS e no plano.
 - [ ] **T-M04 (P1)** Executar e registrar uma manutenção de cada tipo, cada uma com issue + PR + teste + nota no `CHANGELOG.md`:
   - [x] **Corretiva** *(DEF-001, PR #133; falta a nota no `CHANGELOG.md`)***:** ajustar o health check do `TermoDeCiencia` (rota `/api/health` inexistente) ou criar a rota.
-  - [ ] **Adaptativa:** registrar formalmente a troca para serverless (MUD ligada ao ADR-010) ou outra adaptação de ambiente (ex.: versão de runtime).
+  - [x] **Adaptativa** *(MUD-001 e ADR-010, PR #131; falta a nota no `CHANGELOG.md`)***:** registrar formalmente a troca para serverless (MUD ligada ao ADR-010) ou outra adaptação de ambiente (ex.: versão de runtime).
   - [ ] **Preventiva:** rotina de reconciliação de revisões presas em `PROCESSANDO` e alarme da DLQ (limitações já listadas no `infra/README.md`).
   - [ ] **Aditiva:** uma funcionalidade nova da ERS, ex.: listagem de versões da produção (hoje a API não oferece).
 - [ ] **T-M05 (P1)** Matriz de rastreabilidade `docs/manutencao/rastreabilidade.md`: RF/RN → arquivo(s) → teste(s), nos dois sentidos. Renomear testes para citar o CA conforme a convenção.
@@ -126,4 +125,4 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 ## 7. Uso de IA
 
-Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do código do repositório. A versão 1.1 aplica a revisão de 30/11/2026 do PR #68, também com apoio de IA. A equipe deve revisar as avaliações de situação antes de usar este material.
+Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do código do repositório. A versão 1.1 aplica a revisão de 30/11/2026 do PR #68, também com apoio de IA. A versão 1.2 registra a entrada do ADR-010 e da MUD-001 na `main` (PR #131), com apoio do Claude Code (Claude Opus 5.5), a pedido de Danilo Galvão. A equipe deve revisar as avaliações de situação antes de usar este material.

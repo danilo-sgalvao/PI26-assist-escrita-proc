@@ -1,6 +1,6 @@
 # Conformidade do PI26 com Software para Persistência de Dados
 
-Versão: 1.1 · Data: 30/11/2026 (versão inicial: 25/11/2026) · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: pendente · Estado: rascunho para a equipe
+Versão: 1.2 · Data: 30/11/2026 (versão inicial: 25/11/2026) · Autor: Luiz Augusto Godinho (com apoio de IA) · Revisor: Danilo Galvão · Estado: rascunho para a equipe
 
 Projeto avaliado: **Assistente de Escrita Processual — Grupo 8** (POC 2.2). As situações foram reavaliadas em 30/11/2026 sobre a `main` (commit `4aa9457`, PR #136).
 
@@ -104,13 +104,13 @@ O plano mestre v1.2 (seção 6.4) previa outra coisa: modelo lógico relacional 
 
 A persistência e o acesso a dados são em **Python**, nas Lambdas (`psycopg` 3 e `boto3`), **sem Java**. A decisão é de Danilo Galvão, de 19/11/2026, e já está aprovada, sem consulta pendente ao professor. Ela substitui a exigência de Java do enunciado e a restrição RT-01 do plano v1.2.
 
-O registro, com as alternativas consideradas e os motivos, é o [ADR-010](../arquitetura/adr/ADR-010-reengenharia-serverless-python.md), com a [MUD-001](../manutencao/MUD-001-reengenharia-serverless.md). Os dois estão no PR #131, e os links funcionam depois do merge dele.
+O registro, com as alternativas consideradas e os motivos, é o [ADR-010](../arquitetura/adr/ADR-010-reengenharia-serverless-python.md), com a [MUD-001](../manutencao/MUD-001-reengenharia-serverless.md). Os dois entraram na `main` pelo PR #131.
 
 ## 6. TODO
 
 Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3** se sobrar tempo.
 
-- [ ] **T-P00 (P1)** Registrar a decisão da persistência em Python no ADR-010 (PR #131, em revisão; ver seção 5).
+- [x] **T-P00 (P1)** *(feito no PR #131)* Registrar a decisão da persistência em Python no ADR-010 (ver seção 5).
 - [ ] **T-P01 (P1)** Escrever `docs/dados/arquitetura-de-dados.md`: diagrama do que é guardado onde (PostgreSQL, S3, DynamoDB, sessionStorage), fluxo dos dados e relação com o modelo do plano v1.2.
 - [ ] **T-P02 (P1)** ADR de **persistência poliglota**: por que relacional para posse e status, objetos versionados para o texto, chave-valor para sugestões. Citar o padrão claim-check e os trade-offs de consistência.
 - [ ] **T-P03 (P1)** Modelo ER **do que está implementado** + dicionário de dados (tabela, coluna, tipo, restrição, significado, dado pessoal sim/não).
@@ -137,4 +137,4 @@ Prioridade: **P1** necessário para a avaliação · **P2** recomendado · **P3*
 
 ## 8. Uso de IA
 
-Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do código do repositório. A versão 1.1 aplica a revisão de 30/11/2026 do PR #68, também com apoio de IA. A equipe deve revisar as avaliações de situação antes de usar este material.
+Documento redigido com apoio de IA a partir da ementa do PPC 2024, do SWEBOK v4 e do código do repositório. A versão 1.1 aplica a revisão de 30/11/2026 do PR #68, também com apoio de IA. A versão 1.2 registra a entrada do ADR-010 e da MUD-001 na `main` (PR #131), com apoio do Claude Code (Claude Opus 5.5), a pedido de Danilo Galvão. A equipe deve revisar as avaliações de situação antes de usar este material.
