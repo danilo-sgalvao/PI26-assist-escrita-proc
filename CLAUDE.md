@@ -17,7 +17,11 @@ Não existe pasta `backend/`: o backend Java/Spring Boot foi removido do `main` 
 Organização de `docs/`:
 - `referencias/`: material externo ou apresentado, somente leitura;
 - `ers/`: uma subpasta por versão da ERS;
-- `plano/`: uma subpasta por versão do plano.
+- `plano/`: uma subpasta por versão do plano;
+- `arquitetura/`: design de 19/11/2026 e, em `adr/`, os ADRs;
+- `manutencao/`: processo de manutenção e registros DEF-nnn e MUD-nnn;
+- `conformidade/`: matrizes de conformidade das disciplinas do 6º período;
+- `gestao/`: backlog das tarefas T66–T124.
 
 Versões antigas não são apagadas nem sobrescritas.
 
@@ -30,6 +34,10 @@ Versões antigas não são apagadas nem sobrescritas.
 | `infra/registro-implantacao.md` | Registro datado de cada implantação e teste na conta AWS: o que foi feito, como, resultado e evidência | Uma seção por sessão; as anteriores não são alteradas |
 | `frontend/README.md` | Execução do frontend, variáveis `VITE_*` e contrato utilizado | Descreve a implementação atual |
 | `docs/arquitetura/modelo-de-dados-e-api.md` | Design: modelo de dados, contrato da API, fluxo do apoio e fatias de implementação | Aceito como base em 19/11/2026, aberto a mudanças; decisões D1–D5 tomadas em 19/11/2026 (seção 8): texto entra e saída fechada em catálogo, gatilho em `pedidos/` no S3, turmas na fatia 1, tabela `Interacoes` no DynamoDB, comparação no servidor |
+| `docs/arquitetura/adr/ADR-010-reengenharia-serverless-python.md` | ADR-010: saída do monólito Java/Spring para AWS SAM com Lambdas em Python, com persistência em Python e alternativas descartadas | **Aceito** em 19/11/2026; integrado em 30/11/2026 (PR #131) |
+| `docs/manutencao/` | `processo-de-manutencao.md` (PR #132) e os registros `DEF-001-health-check-frontend.md` (corretiva, PR #133) e `MUD-001-reengenharia-serverless.md` (adaptativa, PR #131) | Processo em uso; ajustes do texto na issue #139 |
+| `docs/conformidade/01-manutencao-de-software.md`, `02-software-para-persistencia-de-dados.md` e `03-implantacao-e-entrega-de-software.md` | Matrizes de conformidade do projeto com as três disciplinas, com lacunas e TODO (T-M, T-P e T-I) | Reavaliadas sobre a `main` em 30/11/2026 (PRs #68 e #147); rascunho para a equipe |
+| `docs/gestao/backlog-pendente.md` | Backlog T66–T124: proposta de 25/11/2026 e índice entre tarefas, requisitos e conformidade | Integrado em 30/11/2026 (PR #69). O estado de cada tarefa fica nas issues #72–#130, não no documento |
 | `docs/referencias/POC 2.2. Assistente de escrita processual.pdf` | Enunciado da POC: risco moderado, hipótese, salvaguardas, requisitos de dados e métricas de saída | Fonte externa (não editar) |
 | `docs/referencias/AssistentedeEscritaProcessual_2.pdf` | Slides apresentados ao stakeholder (linguagem não técnica) | Referência |
 | `docs/ers/v1.0/ESPECIFICAÇÃO DE REQUISITOS DE SOFTWARE – ERS GRUPO 8.pdf` | ERS v1.0 original: RF01–RF15, RN01–RN06 | Superada pela v2 |
@@ -57,12 +65,12 @@ O texto da POC é curto. O documento complementar dela é https://www.gov.br/mec
   - nunca enviar nome ou outros identificadores do aluno à API;
   - usar provedor que não treine com os dados;
   - o termo de ciência (RF21) informa o processamento externo.
-- Persistência e acesso a dados em **Python**, nas Lambdas (`psycopg` e `boto3`), **sem Java** (decisão de Danilo em 19/11/2026). Ela substitui a exigência de Java do enunciado e do plano e já está aprovada, sem consulta pendente ao professor. O registro é o ADR-010, com a MUD-001, no PR #131 (issue #72, T66), ainda em revisão.
+- Persistência e acesso a dados em **Python**, nas Lambdas (`psycopg` e `boto3`), **sem Java** (decisão de Danilo em 19/11/2026). Ela substitui a exigência de Java do enunciado e do plano e já está aprovada, sem consulta pendente ao professor. O registro é o ADR-010 (`docs/arquitetura/adr/`, aceito), com a MUD-001, integrados em 30/11/2026 pelo PR #131 (issue #72, T66).
 - Similaridade (RF15) compara a produção com **textos internos** (outras produções da atividade) e com as **respostas do assistente** (decisão B2). Base externa e serviço antiplágio ficam como evolução futura (*Won't* nesta entrega), mesmo os stakeholders tendo citado produção externa.
 
 ## Arquitetura vigente (implementada)
 
-A arquitetura e o design já iniciados no repositório são os permanentes, mesmo onde diferem do plano v1.2 (decisão informada por Danilo em 16/11/2026; o registro é o ADR-010, no PR #131, ainda em revisão). O diagrama `docs/arquitetura-aluno-processamento.png` é a referência. Ela substitui o "SPA + monólito modular Spring Boot" do plano.
+A arquitetura e o design já iniciados no repositório são os permanentes, mesmo onde diferem do plano v1.2 (decisão informada por Danilo em 16/11/2026; o registro é o ADR-010, aceito e integrado em 30/11/2026). O diagrama `docs/arquitetura-aluno-processamento.png` é a referência. Ela substitui o "SPA + monólito modular Spring Boot" do plano.
 
 - **Estilo:** serverless, assíncrono e orientado a eventos, na AWS, com a infraestrutura definida em AWS SAM (`infra/template.yaml`).
 - **Frontend:** SPA React 18 + TypeScript, com Vite, Vitest, Testing Library, ESLint e `wouter` para rotas; Node.js 22.22.2 ou superior. É publicada em um bucket S3 privado e entregue pelo CloudFront.
@@ -170,9 +178,9 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
 - **Limitações operacionais** (detalhes no `infra/README.md`): S3 e PostgreSQL não formam transação, então pode sobrar registro em `PROCESSANDO`; a DLQ precisa de monitoramento; a notificação por WebSocket pode se repetir ou se perder.
 - **Tarefas e issues:**
   - **T01–T65 (issues #5–#66):** foram escritas e estimadas para a arquitetura anterior. Em 30/11/2026, foram fechadas com um comentário que aponta a issue nova que absorve cada uma: T06 (#10) e T10 (#14) como concluídas, e as demais como *not planned*. Só a T05 (#9) continua aberta, à espera do PR #135, que usa "Fecha #9" e não vai fechá-la sozinho.
-  - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas do backlog do PR #69, mais T125 (#138), T126 (#139) e T127 (#140). As issues novas foram revisadas em 30/11/2026, e as ressalvas das revisões dos PRs #132, #133 e #134, integrados sem elas, ficaram na #139, na #118, na #120 e na #140.
+  - **Backlog vigente:** T66–T124 (issues #72–#130, número da issue = T + 6), vindas de `docs/gestao/backlog-pendente.md` (PR #69), mais T125 (#138), T126 (#139) e T127 (#140). As issues ainda apontam para o arquivo na branch `docs/backlog-pendente`, mantida depois do merge por isso; falta trocar esses links pela `main`. As issues novas foram revisadas em 30/11/2026, e as ressalvas das revisões dos PRs #132, #133 e #134, integrados sem elas, ficaram na #139, na #118, na #120 e na #140.
   - **Commits de 11/11/2026:** entraram direto no `main`, sem PR e sem citar issue.
-  - **PRs #1–#3** (backend Spring e base RAG): fechados com comentário em 29/11/2026.
+  - **PRs #1–#3** (backend Spring e base RAG): fechados com comentário em 29/11/2026. **PRs #70 e #71:** fechados sem merge em 30/11/2026, porque o conteúdo deles entrou pelo PR #136.
   - **Palavra de fechamento:** "Fecha #n" não fecha issue no GitHub; use `Closes #n` (o modelo de PR ainda usa "Fecha", ver #139).
 - O **cronograma é fixo** (B12): 6 semanas, 10 h por pessoa por semana. A v1.2 tem 151 h de tarefas (a v1.1 tinha 144 h) e 5 h de reserva. A área B (frontend) só tem 0,5 h de reserva. Nenhuma área passa de 6,5 h de tarefas por semana. Essas horas foram estimadas para a arquitetura anterior.
 - **Prioridades (MoSCoW):**
