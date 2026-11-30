@@ -7,12 +7,12 @@ Trabalho da disciplina **Manutenção de Software** (UFG, 6º semestre). Prova d
 
 ## Estrutura do repositório
 
-Monorepo com três pastas:
+Monorepo com três pastas principais:
 - `frontend/`: SPA em React + TypeScript (nome de produto na interface: "Entrelinhas");
 - `infra/`: template AWS SAM, template dos pré-requisitos (rede e PostgreSQL), Lambdas em Python, migração SQL, script de preparo do banco e testes;
 - `docs/`: documentos do projeto.
 
-Não existe pasta `backend/`: o backend Java/Spring Boot foi removido do `main` em 11/11/2026. Também não existe `.github/` (sem CI por enquanto).
+Não existe pasta `backend/`: o backend Java/Spring Boot foi removido do `main` em 11/11/2026. A CI fica em `.github/workflows/ci.yml` (PR #134, 27/11/2026) e roda em todo PR e em push na `main`. São três jobs: o frontend (lint, testes, cobertura e build), o Python (ruff, bandit, testes e cobertura) e a infra (`sam validate --lint`). Ela não usa credenciais nem acessa a conta AWS.
 
 Organização de `docs/`:
 - `referencias/`: material externo ou apresentado, somente leitura;
@@ -79,13 +79,25 @@ A arquitetura e o design já iniciados no repositório são os permanentes, mesm
   3. o S3 publica o evento no SNS, que entrega à fila SQS (com DLQ);
   4. o processador consulta o Bedrock e grava as sugestões no DynamoDB;
   5. o aluno é avisado pelo WebSocket e consulta o resultado pela API REST. Sem WebSocket, o frontend consulta a cada 10 segundos.
-- **Defesa da RN01/RN02:** o texto do aluno **não** é enviado ao modelo. O processador calcula apenas as quantidades de palavras, frases e parágrafos; o Bedrock devolve códigos de uma lista fechada (`ESTRUTURA`, `PARAGRAFOS`, `FRASES`, `REVISAO`), por *tool use* forçado, com um esquema que só aceita esses códigos. Sem isso, o modelo ignorava o prompt e devolvia as contagens (achado no primeiro deploy). A aplicação exibe somente orientações fixas, e qualquer saída fora da lista é rejeitada. Essa validação determinística é a garantia final, não o prompt. **Decisão D1 (19/11/2026), a implementar na fatia 3:** o texto e o pedido do aluno passam a ser enviados ao modelo, mas a saída continua fechada. O Bedrock devolve só códigos de um catálogo escrito pela equipe e a localização do trecho, e o aluno só lê textos do catálogo (ver `docs/arquitetura/modelo-de-dados-e-api.md`, seção 7).
+- **Defesa da RN01/RN02 (prévia da fatia 3, decisão D1, PR #136):** a saída do modelo é fechada em catálogo.
+  - **O que vai ao modelo:** o texto do aluno, numerado por parágrafo e frase, e o catálogo de orientações (`infra/lambdas/processador_bedrock/catalogo.json`). Não vai nenhum nome, e-mail ou identificador do aluno.
+  - **O que volta:** por *tool use* forçado, de 1 a 3 códigos do catálogo, cada um com o parágrafo e, se for o caso, a frase.
+  - **A conferência determinística no código:**
+    - recusa a resposta com código fora do catálogo ou posição inexistente;
+    - descarta itens em posição incoerente (por exemplo, introdução fora do primeiro parágrafo);
+    - transforma resposta fora do formato na orientação de reserva (FA02), sem mostrar o que o modelo escreveu.
+  - **O que o aluno lê:** só o texto do catálogo, com a localização e o início do próprio trecho (até 12 palavras).
+
+  A garantia final é essa validação, não o prompt nem o esquema. Sem o *tool use*, o modelo ignorava o prompt (achado no primeiro deploy). Até o PR #136, o modelo recebia só as contagens de palavras, frases e parágrafos e devolvia um entre quatro códigos genéricos.
+
+  Ainda falta, para a fatia 3 completa: o pedido do aluno (D1 prevê texto **e** pedido), a tabela `Interacoes` e o painel de apoio. O catálogo é a versão `previa-0.1`, rascunho que depende da revisão da T89 (ver `docs/arquitetura/modelo-de-dados-e-api.md`, seção 7).
 - **Versões:** cada envio gera um identificador e um objeto próprios no S3 versionado. Ainda não há agrupamento das versões de uma mesma produção, e o histórico exibido ao aluno fica só no `sessionStorage` do navegador.
 - **Diferenças entre o diagrama e o código:** Route 53 e domínio próprio não estão configurados; a API REST não é um CRUD completo; "Turmas" ainda não existe na migração.
 - **Implantação:**
   - fica na região `us-east-2`, a única do projeto AWS;
   - são duas stacks: `entrelinhas-base` (pré-requisitos) e `entrelinhas` (aplicação). A base é criada primeiro e apagada por último;
   - no primeiro deploy, o modelo foi o `amazon.nova-lite-v1:0`, o único modelo de texto da Amazon com chamada direta (*on-demand*) na região;
+  - na demonstração de 27/11/2026, a prévia da fatia 3 rodou numa terceira stack, `entrelinhas-f3`, que usa a mesma base. O Nova Lite não teve bom desempenho na orientação por trecho, e Danilo trocou o modelo pelo `mistral.mistral-large-3-675b-instruct` (também com chamada direta na região), que se saiu melhor. A escolha ainda precisa entrar no ADR-006 (PR #2) e passar pela avaliação da T94;
   - o estado e os resultados de cada implantação ficam em `infra/registro-implantacao.md`.
 
 ## Propostas do plano mestre (valem até virar ADR ou mudança aprovada)
@@ -126,7 +138,7 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
   - O nome do teste cita o CA (ex.: `deveRejeitarEdicaoAposSubmissao_CA14_2`).
 - **Valores numéricos ainda não validados** aparecem marcados como *(sugerido)* ou "proposta".
 - **Git:**
-  - monorepo `frontend/`, `infra/`, `docs/` (e `.github/` quando houver CI);
+  - monorepo `frontend/`, `infra/`, `docs/` e `.github/` (CI);
   - GitHub Flow com branches `tipo/Txx-descricao` de no máximo 2 dias e squash merge;
   - Conventional Commits em português citando a issue (`feat(apoio): valida limite de palavras (#26)`);
   - PR segue o modelo do Apêndice C do plano, com a seção "Design do incremento".
@@ -144,9 +156,15 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
 
 - **Lacunas da implementação em relação à ERS v2:**
   - ainda não existem o papel do professor, atividades, etapas (RF17), turmas, acompanhamento e similaridade (RF15);
-  - o assistente só dá orientação estrutural genérica, a partir de contagens. Não cobre as categorias de apoio da ERS nem orienta sobre o conteúdo;
+  - o assistente aponta itens de um catálogo provisório por trecho do texto (prévia da fatia 3), mas ainda não recebe o pedido do aluno, não cobre as categorias de apoio da ERS e não guarda as interações;
   - falta agrupar as versões de uma mesma produção e ler o histórico pelo servidor.
-- **Teste ponta a ponta na AWS ainda não feito:** o primeiro deploy (26/11/2026) criou as stacks, preparou o banco e publicou o site, e tudo foi removido no mesmo dia. As Lambdas ainda não rodaram contra o banco real, nem a cadeia S3 → SNS → SQS → Bedrock → WebSocket. O próximo teste começa recriando as duas stacks. O registro de implantação lista o que falta.
+- **Teste ponta a ponta na AWS parcial:**
+  - **O que funcionou** (demonstração de 27/11/2026): as Lambdas rodaram contra o banco real, e a cadeia S3 → SNS → SQS → Bedrock → DynamoDB processou 17 redações sintéticas, sem falha e com as DLQs vazias.
+  - **O que falta confirmar:** a chegada do aviso pelo WebSocket no navegador e a recusa do `GET` para outro aluno.
+  - **Estado dos recursos:** desligados desde 29/11 (NAT removido e RDS parado; o RDS religa sozinho por volta de 06/12/2026). As stacks `entrelinhas-base`, `entrelinhas` e `entrelinhas-f3` foram mantidas.
+
+  Os detalhes estão no registro de implantação.
+- **Defeito conhecido, ainda sem registro (próximo número: DEF-002):** a tela de escrita (`frontend/src/pages/Escrita.tsx`) tenta reconectar o WebSocket a cada 15 s, sem fim, com o mesmo access token, que vence em 1 h. Uma aba esquecida aberta gerou cerca de 9 mil chamadas recusadas ao autorizador entre 27 e 29/11.
 - **Limitações operacionais** (detalhes no `infra/README.md`): S3 e PostgreSQL não formam transação, então pode sobrar registro em `PROCESSANDO`; a DLQ precisa de monitoramento; a notificação por WebSocket pode se repetir ou se perder.
 - **Tarefas e issues:** T01–T65 foram escritas e estimadas para a arquitetura anterior e precisam de revisão. Os commits de 11/11/2026 entraram direto no `main`, sem PR e sem citar issue. Os PRs #1–#3, do backend Spring e da base RAG, continuam abertos.
 - O **cronograma é fixo** (B12): 6 semanas, 10 h por pessoa por semana. A v1.2 tem 151 h de tarefas (a v1.1 tinha 144 h) e 5 h de reserva. A área B (frontend) só tem 0,5 h de reserva. Nenhuma área passa de 6,5 h de tarefas por semana. Essas horas foram estimadas para a arquitetura anterior.

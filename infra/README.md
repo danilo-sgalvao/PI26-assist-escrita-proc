@@ -1,6 +1,6 @@
 # Arquitetura assíncrona AWS SAM
 
-Versão: 0.3 · Data: 26/11/2026 · Autor: equipe com apoio de IA · Revisor: pendente · Estado: implementação para avaliação
+Versão: 0.4 · Data: 29/11/2026 · Autor: equipe com apoio de IA · Revisor: pendente · Estado: implementação para avaliação
 
 O template provisiona Cognito, REST API, WebSocket, S3 privado e versionado, CloudFront, SNS, SQS e DLQ, DynamoDB e cinco Lambdas Python. O PostgreSQL, sua rede e o modelo Bedrock são **pré-requisitos externos**; não são criados pela stack. O acesso direto ao PostgreSQL em Python foi autorizado pelo usuário e diverge da exigência Java dos documentos anteriores: a equipe deve registrar a decisão.
 
@@ -8,7 +8,13 @@ O template provisiona Cognito, REST API, WebSocket, S3 privado e versionado, Clo
 
 1. `POST /v1/producoes`, protegido pelo Cognito, recebe JSON `{"texto":"...", "consentimento":true}` e retorna `202` com `id_producao` e `status`. Cada submissão cria um identificador e uma chave S3 próprios. O limite é 100.000 bytes no corpo.
 2. S3 publica o evento `ObjectCreated` no SNS e o SQS entrega ao processador. Ele valida bucket, chave e versão, consulta o proprietário no PostgreSQL e lê a **versão exata** no S3.
-3. Para evitar enviar a redação ou identificadores ao modelo, a função calcula somente quantidades de palavras, frases e parágrafos. O Bedrock recebe essas métricas e retorna códigos de uma lista fechada, preenchendo uma ferramenta obrigatória (*tool use*) cujo esquema só aceita esses códigos; a aplicação valida a resposta e só exibe orientações fixas. O mecanismo oferece orientação estrutural genérica, não revisão semântica nem diagnóstico ortográfico.
+3. O processador divide a redação em parágrafos e frases. Ao Bedrock vão o texto numerado (`[P<parágrafo>F<frase>, <n> palavras]`) e o catálogo de orientações (`lambdas/processador_bedrock/catalogo.json`), sem nome, e-mail ou identificador do aluno (decisão D1). O modelo responde por uma ferramenta obrigatória (*tool use*), cujo esquema só aceita de um a três códigos do catálogo, cada um com o parágrafo e, se for o caso, a frase. A garantia está na conferência determinística do código, não no esquema:
+   - ela recusa a resposta com código fora do catálogo ou posição inexistente;
+   - ela descarta itens em posição incoerente, como uma introdução fora do primeiro parágrafo;
+   - uma resposta fora do formato vira a orientação de reserva (FA02), sem expor o que o modelo escreveu;
+   - um texto em um único parágrafo sempre recebe `TEXTO_SEM_DIVISAO`.
+
+   O aluno lê só o texto do catálogo, precedido da localização e do início do próprio trecho (até 12 palavras). O catálogo `previa-0.1` é um rascunho e precisa da revisão da T89. Ainda não há o pedido do aluno nem o registro das interações, previstos para a fatia 3.
 4. O processador grava o resultado condicionalmente no DynamoDB, marca a revisão como concluída e notifica as conexões do aluno. Reentregas são idempotentes quanto ao resultado; a notificação pode ser duplicada, e clientes devem tolerá-la.
 5. O cliente consulta `GET /v1/producoes/{id}` com token Cognito. A consulta só retorna a revisão ao dono; o resultado inclui status e sugestões.
 
@@ -82,6 +88,8 @@ sam deploy --guided
 ```
 
 Informe no deploy `DatabaseHost`, `DatabaseName`, `DatabaseUser`, `DatabaseUserArn`, `PrivateSubnets`, `LambdaSecurityGroups` e `BedrockModelArn`. Use nome de stack curto em minúsculas: ele integra o nome global do bucket. O deploy cria recursos cobrados. As saídas apresentam URLs, pool e cliente Cognito e nomes dos recursos. Publique a SPA no bucket de frontend; CloudFront usa Origin Access Control. Route 53 e domínio próprio não estão configurados.
+
+**Modelo:** na demonstração de 27/11/2026, o `amazon.nova-lite-v1:0` não teve bom desempenho na orientação por trecho. O `mistral.mistral-large-3-675b-instruct` se saiu melhor. Os dois têm chamada direta (*on-demand*) em us-east-2, e o ARN vai em `BedrockModelArn`, por exemplo `arn:aws:bedrock:us-east-2::foundation-model/mistral.mistral-large-3-675b-instruct`. A escolha ainda precisa entrar no ADR-006 e passar pela avaliação da T94.
 
 ### Atualizar uma stack que já existe
 

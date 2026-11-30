@@ -1,6 +1,6 @@
 # Registro de implantação na AWS
 
-Versão: 0.2 · Data: 26/11/2026 · Autor: Danilo Galvão, com apoio de IA · Revisor: pendente · Estado: primeiro deploy feito e recursos removidos; teste ponta a ponta pendente
+Versão: 0.3 · Data: 29/11/2026 · Autor: Danilo Galvão, com apoio de IA · Revisor: pendente · Estado: demonstração de 27/11 feita, com teste ponta a ponta parcial; recursos desligados sem apagar
 
 Este arquivo registra cada implantação e cada teste feitos na conta AWS do projeto: o que foi feito, como, com que resultado e com que evidência. O passo a passo para repetir está no [README](README.md). Cada nova sessão entra como uma seção nova no fim, e as anteriores não são alteradas.
 
@@ -9,6 +9,7 @@ O repositório é público. Por isso, este registro não traz o número da conta
 ```powershell
 aws cloudformation describe-stacks --stack-name entrelinhas-base --query "Stacks[0].Outputs"
 aws cloudformation describe-stacks --stack-name entrelinhas --query "Stacks[0].Outputs"
+aws cloudformation describe-stacks --stack-name entrelinhas-f3 --query "Stacks[0].Outputs"
 ```
 
 ## 26/11/2026: primeiro deploy
@@ -239,3 +240,127 @@ As implantações, os diagnósticos, as correções e este registro foram feitos
 - **Endereços e IDs:** todos mudam. Refaça o build do site com as saídas novas.
 - **Pendências:** as da seção anterior continuam valendo, mas o item 1 passa a ser **recriar as duas stacks e repetir o passo do CloudShell**, em vez de religar o NAT e o banco.
 - **CloudShell:** o ambiente em VPC usado no preparo do banco já não ocupava a rede. Se ainda aparecer no console, pode ser apagado, porque a VPC dele não existe mais.
+
+## 27/11/2026: implantação para a demonstração
+
+**Como esta seção foi feita:** a sessão não foi registrada no dia. Esta seção foi reconstruída em 29/11 a partir de quatro fontes:
+- os eventos das stacks;
+- os logs e as métricas das Lambdas;
+- o código implantado, baixado das Lambdas e comparado com os commits;
+- a explicação de Danilo sobre a troca de modelo.
+
+O que essas fontes não mostram fica marcado como não verificado. Os horários são de Brasília.
+
+**Objetivo:** recriar o ambiente apagado em 26/11 e apresentar na demonstração de 27/11 a versão atual (PRs #70 e #71) e a prévia da fatia 3 (PR #136, decisão D1).
+
+### Resumo
+
+| Etapa | Resultado |
+|---|---|
+| 1. Stack de pré-requisitos (`entrelinhas-base`) | Recriada às 15h27, com `NatLigado=sim` |
+| 2. Banco preparado pelo CloudShell | Feito. As Lambdas leram e gravaram no banco sem erro |
+| 3. Stack `entrelinhas` (versão atual) | Criada às 15h38. Processou 12 redações sem nenhuma falha |
+| 4. Stack `entrelinhas-f3` (prévia da fatia 3) | Criada às 16h12. Processou 5 redações. Modelo trocado às 16h40 |
+| 5. Teste ponta a ponta | **Parcial** (ver "Resultados") |
+| 6. Desligamento | **Não feito** no dia: tudo ficou ligado até 29/11 (ver a próxima seção) |
+
+### Código e parâmetros
+
+- **`entrelinhas-base`:** o mesmo `infra/pre-requisitos.yaml` de 26/11, com os parâmetros padrão.
+- **`entrelinhas`:**
+  - código da branch `demo/apresentacao-27-11` (commit `67f55c1`, que junta os PRs #70 e #71);
+  - modelo `amazon.nova-lite-v1:0`.
+- **`entrelinhas-f3`:**
+  - código do commit `8815698` (PR #136), com o catálogo `previa-0.1` (16 itens);
+  - começou com o `amazon.nova-lite-v1:0`, que às 16h40 foi trocado pelo `mistral.mistral-large-3-675b-instruct` (ver abaixo).
+- **Conferência feita em 29/11:** o processador e o `comum.py` implantados nas duas stacks são idênticos aos dos commits citados, a não ser pelo fim de linha. O catálogo implantado também é idêntico ao do commit.
+- **Recursos de cada stack de aplicação:** cada uma tem o próprio Cognito, com 2 usuários de teste, além de buckets, filas, tabela e CloudFront próprios. As duas usam o mesmo banco e a mesma rede da `entrelinhas-base`. Os alunos de pools diferentes têm identificadores (`sub`) diferentes, por isso os registros das duas stacks não se misturam.
+
+### Troca de modelo na `entrelinhas-f3`
+
+- **Motivo, segundo Danilo:** o Nova Lite não teve bom desempenho na orientação por trecho, e o Mistral Large 3 se saiu melhor.
+- **Evidência nos eventos da stack:** a atualização das 16h40 só alterou o `Processador` e a `ProcessadorRole`, que são os recursos afetados por uma mudança de `BedrockModelArn`.
+- **Nos logs:**
+
+  | Modelo | Redações | Respostas fora do formato |
+  |---|---|---|
+  | `amazon.nova-lite-v1:0` (16h20 a 16h33) | 3 | 1, que virou a orientação de reserva (FA02) |
+  | `mistral.mistral-large-3-675b-instruct` (16h41 a 16h43) | 2 | 0 |
+
+- **Amostra:** é pequena demais para comparar modelos. A avaliação do assistente (T94) pede no mínimo 30 pedidos.
+- **Privacidade:** pelo Bedrock, os dois modelos rodam dentro da AWS. Segundo a AWS, o Bedrock não usa prompts e respostas para treinar modelos nem os repassa aos provedores. A escolha do modelo ainda precisa entrar no ADR-006 (PR #2).
+- **Salvaguarda:** a resposta fora do formato não chegou ao aluno. A conferência determinística a trocou pela orientação de reserva, que é o comportamento esperado.
+
+### Resultados
+
+| Item que faltava verificar (seção de 26/11) | Resultado em 27/11 |
+|---|---|
+| Lambdas no PostgreSQL real, por IAM | **Funcionou**: ingestão, consulta e processador sem erro de conexão |
+| Cadeia S3 → SNS → SQS → processador | **Funcionou**: as 17 redações chegaram ao processador |
+| Bedrock chamado de dentro da VPC | **Funcionou**, pelo NAT |
+| Gravação no DynamoDB | **Funcionou**: nenhuma falha no processador, e as filas de falhas (DLQ) das duas stacks estavam vazias em 29/11 |
+| Aviso pelo WebSocket | **Enviado sem erro** pelo processador. A chegada no navegador não ficou registrada |
+| `GET` restrito ao dono | **Não verificado**: os logs não mostram tentativa de leitura por outro aluno |
+
+**Tempos medidos nos logs** (decisões D2 e B10):
+
+| Trecho | Tempo |
+|---|---|
+| Ingestão (`POST`) | 0,5 a 2,6 s |
+| Do fim da ingestão ao início do processador (evento do S3, SNS e SQS) | 0,4 a 2,8 s |
+| Processador, com a chamada ao modelo | 1,7 a 5,0 s |
+| Do envio ao resultado gravado | cerca de 3 a 10 s |
+
+Os valores mais altos coincidem com partidas a frio, que somaram cerca de 1 s de inicialização.
+
+### Problemas e observações
+
+- **Partida a frio na VPC:** a primeira conexão ao banco depois de um tempo parada demorou mais. Por isso o commit `8815698` subiu o `connect_timeout` para 10 s.
+- **Reconexão sem fim do WebSocket (defeito, ainda sem registro; próximo número: DEF-002):**
+  - **causa:** a tela de escrita (`frontend/src/pages/Escrita.tsx`) reconecta a cada 15 s, sem limite e sempre com o mesmo access token, que vence em 1 h;
+  - **efeito:** uma aba do site da `entrelinhas` ficou aberta depois da demonstração. Entre cerca de 17h de 27/11 e 10h de 29/11, ela gerou 9.128 chamadas ao autorizador, todas recusadas (`Unauthorized`), num ritmo de cerca de 220 por hora;
+  - **custo:** irrisório, mas a falha enche os logs e mostra que o frontend não renova a sessão;
+  - **correção sugerida:** renovar o token com o refresh token do Cognito, ou parar depois de uma recusa e pedir novo login, com espera crescente entre as tentativas.
+- **Recursos ligados depois da demonstração:** o NAT e o banco não foram desligados ao fim da sessão (ver a próxima seção).
+
+### Uso de IA
+
+A reconstrução desta seção, em 29/11, foi feita com Claude Code (Claude Opus 5.5) a pedido de Danilo Galvão, a partir dos dados da conta. A revisão é da equipe.
+
+## 29/11/2026: inventário e desligamento
+
+**Inventário, antes de qualquer mudança:**
+- **us-east-2:** as quatro stacks (`entrelinhas-base`, `aws-sam-cli-managed-default`, `entrelinhas` e `entrelinhas-f3`) estavam ligadas havia cerca de 44 horas, com o NAT, o IP público e o banco em funcionamento.
+- **CloudFront:** duas distribuições, uma de cada stack de aplicação.
+- **us-east-1:** a política da conta nega a listagem da maioria dos serviços. Não havia nenhum grupo de logs.
+- **Custo estimado do período:** cerca de US$ 3, quase todo do NAT. A estimativa vem da tabela de preços, não da fatura.
+
+**Decisão de Danilo:** desligar sem apagar.
+
+**Como:**
+- **NAT:**
+  - change set da `entrelinhas-base` gerado com o template já implantado (`--use-previous-template`), mudando só `NatLigado=nao`;
+  - a lista removia apenas 3 recursos: `GatewayNat`, `IpNat` e `RotaSaidaNat`;
+  - executado: `UPDATE_COMPLETE`, com o NAT apagado e o IP liberado.
+- **Banco:** `stop-db-instance`, até o estado `stopped`. A AWS CLI usada não tem `aws rds wait db-instance-stopped`, então o estado foi consultado em laço.
+
+**Situação depois:**
+- **O que ficou criado:** as stacks `entrelinhas` e `entrelinhas-f3`, com os usuários de teste e as redações e sugestões sintéticas.
+- **O que funciona:** sem NAT e com o banco parado, os sites abrem, mas os envios não funcionam.
+- **O que continua cobrando:** o disco do banco, o segredo e os logs, cerca de US$ 0,10 por dia.
+- **Atenção:** o banco volta a ligar sozinho por volta de **06/12/2026**.
+
+### Pendências
+
+1. Integrar o PR #136, que já inclui os PRs #70 e #71, e passar a implantar a partir da `main`.
+2. Registrar e corrigir o defeito da reconexão do WebSocket.
+3. Completar o teste ponta a ponta:
+   - a chegada do aviso pelo WebSocket no navegador;
+   - o 404 para o aluno B ao ler a redação do aluno A.
+4. Registrar o modelo no ADR-006 e fazer a avaliação da T94 com o modelo escolhido.
+5. Decidir se a stack `entrelinhas` continua, já que a `entrelinhas-f3` tem a versão mais nova.
+6. Antes de 06/12, decidir entre parar o banco de novo e apagar tudo.
+
+### Uso de IA
+
+O inventário, o desligamento e este registro foram feitos com Claude Code (Claude Opus 5.5) a pedido de Danilo Galvão, que aprovou o desligamento. A revisão é da equipe.
