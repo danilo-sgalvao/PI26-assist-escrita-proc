@@ -20,10 +20,11 @@ Ferramentas: ESLint do frontend e Ruff 0.17.6 no Python. Linha de base: tag `1.0
 
 | Ferramenta | Antes | Depois | Evolução |
 |---|---:|---:|---|
-| ESLint, erros | 1 | 0 | Variável não usada no teste de WebSocket corrigida. |
-| Ruff, avisos configurados | 0 | 0 | O gate já estava verde na `main`; manteve-se verde. |
+| ESLint, erros | 0 | 0 | O gate já estava verde na tag inicial; manteve-se verde. |
+| Ruff, avisos configurados | 0 | 0 | O gate já estava verde na tag inicial; manteve-se verde. |
+| Ruff, regras adicionais `C4,PLR,RET,PERF` | 4 | 1 | Três magic numbers viraram constantes nomeadas. |
 
-A linha de base do Ruff veio de `git archive 59fbb06 infra`; as duas execuções usaram Ruff 0.17.6. O arquivo `infra/ruff.toml` ignora capturas amplas nos handlers. O risco transacional identificado pela leitura manual continua aberto, embora o gate Ruff esteja verde.
+A linha de base veio de `git archive 1.0.0`; as duas execuções usaram Ruff 0.17.6 e Node 22. As regras adicionais foram executadas com `ruff check infra/ --select C4,PLR,RET,PERF` e não fazem parte do gate padrão. Na versão inicial, apontaram três magic numbers e oito retornos em `ingestao.lambda_handler` (limite seis). Após a refatoração, resta o aviso `PLR0911` em `ingestao.lambda_handler`. O arquivo `infra/ruff.toml` ignora capturas amplas nos handlers. O risco transacional identificado pela leitura manual continua aberto.
 
 ## 4 e 6. Pipeline e método de entrega
 
@@ -35,7 +36,7 @@ Para ativar o deploy, defina as variáveis do repositório `AWS_REGION` (a Regi�
 
 ## 5. Refatoração
 
-Técnica aplicada: **Extract Function**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. A correção de ESLint remove a variável não usada. A `main` já havia corrigido a ordenação de imports do Python. No PR, identificar `Extract Function` no título e anexar este relatório, diff e resultados de CI. Os commits da branch `refactor/devops-observabilidade` foram reaplicados sobre a `main` atual na branch `refactor/devops-final`, sem conflitos.
+Técnicas aplicadas: **Extract Function** e **Replace Magic Number with Symbolic Constant**. A contagem de palavras, frases e parágrafos foi extraída de `analisar` para `extrair_metricas` em `processador_bedrock/app.py`; o teste garante os três valores. A mudança torna explícito que apenas contagens são enviadas ao Bedrock e deixa a transformação pura testável separadamente. Os limites de códigos, bytes e tamanho de token agora têm constantes nomeadas. A `main` já havia corrigido a variável não usada no teste de WebSocket e a ordenação de imports do Python. No PR, identificar as duas técnicas no título ou na descrição e anexar este relatório, diff e resultados de CI. Os commits da branch `refactor/devops-observabilidade` foram reaplicados sobre a `main` atual na branch `refactor/devops-final`, sem conflitos.
 
 ## 8. Versão final
 

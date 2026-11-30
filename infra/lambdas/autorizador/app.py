@@ -5,6 +5,8 @@ import os
 
 import boto3
 
+MAX_TOKEN_LENGTH = 8192
+
 
 def lambda_handler(event, context):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
@@ -14,7 +16,7 @@ def lambda_handler(event, context):
     if not token and (event.get("queryStringParameters") or {}):
         token = event["queryStringParameters"].get("token", "")
     try:
-        if not isinstance(token, str) or len(token) > 8192:
+        if not isinstance(token, str) or len(token) > MAX_TOKEN_LENGTH:
             raise ValueError("token inválido")
         resultado = boto3.client("cognito-idp").get_user(AccessToken=token)
         parte = token.split(".")[1]

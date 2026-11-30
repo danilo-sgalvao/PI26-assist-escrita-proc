@@ -10,6 +10,8 @@ import boto3
 from comum import banco
 
 log = logging.getLogger(__name__)
+MAX_CODIGOS = 3
+MAX_BYTES = 100_000
 ORIENTACOES = {
     "ESTRUTURA": "Verifique se a introdução, o desenvolvimento e a conclusão estão claramente organizados.",
     "PARAGRAFOS": "Revise a divisão em parágrafos e confira se cada um desenvolve uma ideia.",
@@ -60,7 +62,7 @@ def analisar(texto):
     if len(blocos) != 1 or set(blocos[0]) != {"text"}:
         raise ValueError("Resposta Bedrock inválida")
     codigos = json.loads(blocos[0]["text"])
-    if not isinstance(codigos, list) or not 1 <= len(codigos) <= 3 or any(not isinstance(x, str) or x not in ORIENTACOES for x in codigos):
+    if not isinstance(codigos, list) or not 1 <= len(codigos) <= MAX_CODIGOS or any(not isinstance(x, str) or x not in ORIENTACOES for x in codigos):
         raise ValueError("Categorias inválidas")
     return [ORIENTACOES[c] for c in dict.fromkeys(codigos)]
 
@@ -78,8 +80,8 @@ def processar(bucket, chave, versao, producao):
     if not existente:
         objeto = boto3.client("s3").get_object(Bucket=bucket, Key=chave, VersionId=versao)
         with objeto["Body"] as stream:
-            dados = stream.read(100_001)
-        if len(dados) > 100_000:
+            dados = stream.read(MAX_BYTES + 1)
+        if len(dados) > MAX_BYTES:
             raise ValueError("Redação excede limite")
         sugestoes = analisar(dados.decode("utf-8"))
         try:
