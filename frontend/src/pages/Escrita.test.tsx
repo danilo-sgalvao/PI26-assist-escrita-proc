@@ -38,7 +38,7 @@ test('inicia produção e marca uma versão no servidor', async () => {
   fireEvent.change(screen.getByLabelText('Planejamento'), { target: { value: 'Ideia inicial' } })
   fireEvent.click(screen.getByRole('button', { name: 'Marcar versão' }))
   await waitFor(() => expect(api.salvarVersao).toHaveBeenCalledWith('p1', { planejamento: 'Ideia inicial', texto: '' }, 'MARCADA', 'id'))
-  expect(await screen.findByText(/Versão 1 · Planejar/)).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /Versão 1 · Planejar/ })).toBeInTheDocument()
 })
 
 test('avança de etapa com conteúdo atual e mantém o texto se falhar', async () => {
