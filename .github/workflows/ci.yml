@@ -1,5 +1,5 @@
 # Integração contínua (T69, #75): testes, lint, análise estática e cobertura.
-# Não usa credenciais nem segredos: nada aqui acessa a conta AWS.
+# Não usa credenciais AWS: PostgreSQL de teste é efêmero e contém apenas dados sintéticos.
 name: CI
 
 on:
@@ -45,6 +45,20 @@ jobs:
     name: Python (ruff, bandit, testes, cobertura)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      TEST_POSTGRES_DSN: postgresql://postgres:localtest@127.0.0.1:5432/escrita
+      TEST_APP_ROLE: escrita_app
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: escrita
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d escrita"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -57,6 +71,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r infra/lambdas/requirements.txt
           python -m pip install ruff==0.17.6 bandit==1.9.4 coverage==7.17.5
+      - name: Aplica migrações e permissões no PostgreSQL de teste
+        run: |
+          python - <<'PYCODE'
+          import os
+          from pathlib import Path
+          import psycopg
+          with psycopg.connect(os.environ["TEST_POSTGRES_DSN"]) as conn:
+              for file in sorted(Path("infra/migrations").glob("*.sql")):
+                  conn.execute(file.read_text(encoding="utf-8"))
+              conn.execute("CREATE ROLE rds_iam")
+          PYCODE
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql "$TEST_POSTGRES_DSN" -v ON_ERROR_STOP=1 -v app="$TEST_APP_ROLE" -f infra/scripts/usuario-aplicacao.sql
       - name: Ruff
         run: ruff check infra/ --output-format github
       - name: Bandit
