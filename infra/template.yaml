@@ -412,34 +412,34 @@ Resources:
 
         ListarPerfilTermo:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /eu/termo, Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: /eu/termo, Method: post, Auth: {Authorizer: Cognito}}
         CriarTurma:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: post, Auth: {Authorizer: Cognito}}
         Matricular:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: post, Auth: {Authorizer: Cognito}}
         CriarAtividade:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: post, Auth: {Authorizer: Cognito}}
         IniciarProducao:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/producoes', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/producoes', Method: post, Auth: {Authorizer: Cognito}}
         SalvarVersao:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: post, Auth: {Authorizer: Cognito}}
         MudarEtapa:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/etapa', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/etapa', Method: post, Auth: {Authorizer: Cognito}}
         RegistrarColagem:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: post, Auth: {Authorizer: Cognito}}
         PedirApoio:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: post, Auth: {Authorizer: Cognito}}
         SubmeterProducao:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/submissao', Method: post}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/submissao', Method: post, Auth: {Authorizer: Cognito}}
   Consulta:
     Metadata:
       com.aws.cloudformation.Context:
@@ -483,43 +483,43 @@ Resources:
 
         Perfil:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /eu, Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: /eu, Method: get, Auth: {Authorizer: Cognito}}
         ListarTurmas:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: get, Auth: {Authorizer: Cognito}}
         ListarEstudantes:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: get, Auth: {Authorizer: Cognito}}
         ListarAtividades:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: get, Auth: {Authorizer: Cognito}}
         ConsultarAtividade:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}', Method: get, Auth: {Authorizer: Cognito}}
         Acompanhamento:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/acompanhamento', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/acompanhamento', Method: get, Auth: {Authorizer: Cognito}}
         ListarVersoes:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: get, Auth: {Authorizer: Cognito}}
         ConsultarVersao:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes/{numero}', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes/{numero}', Method: get, Auth: {Authorizer: Cognito}}
         CompararVersoes:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/comparacao', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/comparacao', Method: get, Auth: {Authorizer: Cognito}}
         ListarColagens:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: get, Auth: {Authorizer: Cognito}}
         ListarApoios:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: get, Auth: {Authorizer: Cognito}}
         ConsultarApoio:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios/{id_interacao}', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios/{id_interacao}', Method: get, Auth: {Authorizer: Cognito}}
         Indicadores:
           Type: Api
-          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/indicadores', Method: get}
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/indicadores', Method: get, Auth: {Authorizer: Cognito}}
   Conexao:
     Type: AWS::Serverless::Function
     Properties:

@@ -15,4 +15,7 @@ SELECT format('GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA public TO %I', :'app
 SELECT format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT ON TABLES TO %I', :'app') \gexec
 SELECT format('GRANT UPDATE ON revisoes, usuarios, matriculas, producoes TO %I', :'app') \gexec
 SELECT format('GRANT UPDATE (status, categoria, recusa, bloqueada, concluida_em) ON interacoes TO %I', :'app') \gexec
+-- O $connect do WebSocket grava com INSERT ... ON CONFLICT DO UPDATE SET aluno_sub, que exige UPDATE
+-- nessa coluna mesmo quando não há conflito (DEF-003). As outras colunas continuam sem UPDATE.
+SELECT format('GRANT UPDATE (aluno_sub) ON conexoes TO %I', :'app') \gexec
 SELECT format('GRANT DELETE ON conexoes TO %I', :'app') \gexec
