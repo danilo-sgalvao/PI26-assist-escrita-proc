@@ -7,6 +7,7 @@ import os
 import uuid
 
 import boto3
+from escrita import handler as escrita_handler
 
 from comum import banco, resposta
 
@@ -15,6 +16,8 @@ MAX_BYTES = 100_000
 
 
 def lambda_handler(event, context):
+    if event.get("resource") and event["resource"] != "/producoes":
+        return escrita_handler(event)
     claims = (event.get("requestContext", {}).get("authorizer") or {}).get("claims") or {}
     aluno = claims.get("sub")
     if not isinstance(aluno, str) or not aluno:

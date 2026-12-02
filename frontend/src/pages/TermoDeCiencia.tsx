@@ -26,7 +26,7 @@ export function TermoDeCiencia() {
       </ul>
       <h2>Quem acessa e para quê</h2>
       <p>Você pode consultar seus registros. O professor acompanha o processo para orientar a aprendizagem. Os indicadores não são notas nem rankings.</p>
-      <p>As solicitações ao assistente podem ser processadas por um serviço externo de IA, sem seu nome ou outros identificadores. O assistente orienta, mas não escreve o texto por você.</p>
+      <p>Se você pedir apoio, o texto e seu pedido serão processados pelo Amazon Bedrock, sem que a plataforma envie seu nome, e-mail ou identificador de usuário. Evite escrever dados pessoais no texto. Segundo a <a href="https://aws.amazon.com/documentation-overview/bedrock/" target="_blank" rel="noreferrer">documentação da AWS</a>, entradas e saídas não são usadas para treinar ou melhorar os modelos base. O assistente orienta, mas não escreve por você.</p>
       <p>O uso da plataforma depende do aceite deste termo. Se você for menor de idade, também é necessário o consentimento de seu responsável.</p>
       <p role="status" aria-live="polite">
         {estadoDaApi === 'verificando' && 'Verificando conexão com a API…'}

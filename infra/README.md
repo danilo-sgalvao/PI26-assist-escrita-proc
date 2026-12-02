@@ -1,5 +1,7 @@
 # Arquitetura assíncrona AWS SAM
 
+> O fluxo de escrita processual está descrito em `../docs/manutencao/processo-escrita-completo.md`. As seções abaixo registram a versão inicial e os procedimentos de infraestrutura ainda válidos. A nova migração `002_escrita_processual.sql` deve ser aplicada antes do deploy deste incremento.
+
 Versão: 0.4 · Data: 29/11/2026 · Autor: equipe com apoio de IA · Revisor: pendente · Estado: implementação para avaliação
 
 O template provisiona Cognito, REST API, WebSocket, S3 privado e versionado, CloudFront, SNS, SQS e DLQ, DynamoDB e cinco Lambdas Python. O PostgreSQL, sua rede e o modelo Bedrock são **pré-requisitos externos**; não são criados pela stack. O acesso direto ao PostgreSQL em Python foi autorizado pelo usuário e diverge da exigência Java dos documentos anteriores: a equipe deve registrar a decisão.
