@@ -92,6 +92,21 @@ Informe no deploy `DatabaseHost`, `DatabaseName`, `DatabaseUser`, `DatabaseUserA
 
 **Modelo:** na demonstração de 27/11/2026, o `amazon.nova-lite-v1:0` não teve bom desempenho na orientação por trecho. O `mistral.mistral-large-3-675b-instruct` se saiu melhor. Os dois têm chamada direta (*on-demand*) em us-east-2, e o ARN vai em `BedrockModelArn`, por exemplo `arn:aws:bedrock:us-east-2::foundation-model/mistral.mistral-large-3-675b-instruct`. A escolha ainda precisa entrar no ADR-006 e passar pela avaliação da T94.
 
+### Ambientes
+
+O `infra/samconfig.toml` define dois ambientes, cada um com a própria stack: `entrelinhas-dev` e `entrelinhas-hml`. Para implantar (Git Bash, WSL ou CloudShell, com Docker, SAM CLI e AWS CLI autenticada):
+
+```bash
+bash infra/scripts/implantar.sh dev
+```
+
+O script lê as saídas da `entrelinhas-base`, gera o change set, recusa a execução se algum bucket, tabela, pool do Cognito ou banco for substituído ou removido e só então aplica.
+
+- **O que é de cada ambiente:** Cognito, buckets, filas, tabela, APIs e CloudFront. Os nomes usam o da stack e não colidem.
+- **O que é compartilhado:** a rede e o **banco** da `entrelinhas-base`. As linhas não se misturam entre os alunos, porque o `sub` de cada pool é diferente, mas uma migração afeta os dois ambientes. Bancos separados dobrariam o custo do RDS.
+- **Produção:** a POC não tem. O piloto fica para depois da entrega (B11).
+- **Stacks antigas:** `entrelinhas` e `entrelinhas-f3` (demonstração de 27/11) não são tocadas. Decidir com a equipe quando apagá-las.
+
 ### Atualizar uma stack que já existe
 
 Gere a lista de mudanças sem aplicar e confira:
