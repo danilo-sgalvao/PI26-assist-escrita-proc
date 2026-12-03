@@ -30,6 +30,8 @@ Sem tag nada acontece: o workflow não roda em PR nem em push na `main`, e não 
    aws cloudformation deploy --stack-name entrelinhas-entrega --template-file infra/entrega-github.yaml --capabilities CAPABILITY_IAM --region us-east-2
    ```
 
+   O papel só aceita o `sub` do token que começa por `PrefixoSujeito`. O repositório usa o **sujeito imutável** do GitHub, com os IDs do dono e do repositório (`repo:dono@id/repo@id`), e não só os nomes. Confira o valor com `gh api repos/{dono}/{repo}/actions/oidc/customization/sub` (campo `sub_claim_prefix`). Com o prefixo errado, o passo de credenciais falha com `Not authorized to perform sts:AssumeRoleWithWebIdentity` (03/12/2026, primeiro deploy da `v2.0.0`).
+
 2. **GitHub, ambiente `hml`:** crie em *Settings > Environments*, com **revisor obrigatório** e *deployment* limitado a tags `v*`. Crie antes da primeira tag: um ambiente inexistente é criado sozinho e sem proteção.
 3. **Variáveis do ambiente:** `AWS_PAPEL_ENTREGA` e `AWS_PAPEL_EXECUCAO`, com as saídas da stack.
 4. **Regra de tags:** bloqueie mover e apagar tags `v*` (*Settings > Rules*).
@@ -52,6 +54,8 @@ Se o smoke test falhar, a versão **já está no ar**: siga o guia de release e 
 - **Quem pode implantar:** só um job do ambiente `hml` assume o papel. A proteção do ambiente é, portanto, a barreira principal. Quem tem escrita no repositório pode criar tag e mudar o workflow num commit fora da `main`; a conferência da tag fica no próprio workflow e não segura esse caso. O revisor obrigatório segura.
 - **Papel de execução:** é amplo, porque o CloudFormation cria Lambdas, papéis e APIs. Como pode criar papéis com política própria (nome `entrelinhas-hml-*`) e passá-los a uma Lambda, quem controla o template controla a conta. Um *permissions boundary* fecharia essa brecha e fica como melhoria.
 - **`Deny`:** impede apagar textos, tabela e contas pelo papel de execução. Não impede o caso acima.
+  - **Efeito colateral:** se a **criação** da stack falhar, o rollback não consegue apagar o Cognito, e a stack fica em `ROLLBACK_FAILED`. Os buckets e as tabelas ficam para trás (`Retain`). Para tentar de novo, um administrador confere se estão vazios, apaga o Cognito, apaga a stack e depois os buckets e as tabelas. O bucket das redações precisa sumir, porque tem nome fixo e a nova criação falharia. Foi o que aconteceu no primeiro deploy da `v2.0.0`, em 03/12/2026.
+- **Políticas gerenciadas:** o papel de execução só anexa as políticas da lista do `iam:AttachRolePolicy`. Se o template passar a usar outra (o SAM acrescenta algumas sozinho, como a `AWSLambdaSQSQueueExecutionRole` do evento SQS), inclua-a na lista e atualize a `entrelinhas-entrega` antes do deploy.
 - **Actions:** estão fixadas por versão, e não por SHA, como na CI.
 
 ## 6. Relação com o PR #141

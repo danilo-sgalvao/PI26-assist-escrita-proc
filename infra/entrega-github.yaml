@@ -4,9 +4,13 @@ Description: >-
   a conta. Dois papéis: o de entrega, assumido pelo GitHub, e o de execução, usado só pelo CloudFormation.
 
 Parameters:
-  Repositorio:
+  PrefixoSujeito:
     Type: String
-    Default: danilo-sgalvao/PI26-assist-escrita-proc
+    Default: repo:danilo-sgalvao@166179730/PI26-assist-escrita-proc@1439192713
+    Description: >-
+      Início do sub do token OIDC do GitHub, igual ao sub_claim_prefix de
+      GET /repos/{dono}/{repo}/actions/oidc/customization/sub. Com o sujeito imutável, ele traz os IDs do dono e do
+      repositório, que não mudam se algum nome mudar.
   Pilha:
     Type: String
     Default: entrelinhas-hml
@@ -46,7 +50,7 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 # Só jobs do ambiente hml deste repositório. Um PR ou um push comum não consegue assumir.
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repositorio}:environment:hml'
+                token.actions.githubusercontent.com:sub: !Sub '${PrefixoSujeito}:environment:hml'
       Policies:
         - PolicyName: entrega
           PolicyDocument:
@@ -176,6 +180,8 @@ Resources:
                     iam:PolicyARN:
                       - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
                       - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole'
+                      # O SAM anexa esta ao papel de quem lê uma fila SQS (evento do Processador).
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaSQSQueueExecutionRole'
                       - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSCodeDeployRoleForLambda'
                       - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess'
                       - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXRayDaemonWriteAccess'
