@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { conectar, type Sessao } from '../api/revisoes'
 import * as api from '../api/processo'
+import { EspacoProfessor } from './EspacoProfessor'
 
 const ETAPAS: api.Etapa[] = ['PLANEJAR', 'ESCREVER', 'REVISAR', 'REESCREVER']
 const ROTULOS: Record<api.Etapa, string> = { PLANEJAR: 'Planejar', ESCREVER: 'Escrever', REVISAR: 'Revisar', REESCREVER: 'Reescrever' }
@@ -189,7 +190,7 @@ export function ProcessoEscrita({ sessao, sair }: { sessao: Sessao; sair: () => 
   }
 
   if (!perfil) return <main className="processo-shell"><p>Carregando seu espaço de escrita…</p>{erro && <p role="alert" className="erro">{erro}</p>}</main>
-  if (perfil.perfil === 'PROFESSOR') return <EspacoProfessor token={token} perfil={perfil} atividades={atividades} onAtualizar={() => void api.listarAtividades(token).then(setAtividades)} sair={sair} />
+  if (perfil.perfil === 'PROFESSOR') return <EspacoProfessor token={token} perfil={perfil} atividades={atividades} onAtualizar={() => api.listarAtividades(token).then(setAtividades)} sair={sair} />
 
   const etapa = producao?.etapa_atual || 'PLANEJAR'
   const index = ETAPAS.indexOf(etapa)
@@ -215,26 +216,4 @@ export function ProcessoEscrita({ sessao, sair }: { sessao: Sessao; sair: () => 
       {mensagem && <p role="status" className="processo-mensagem">{mensagem}</p>}{erro && <p role="alert" className="erro">{erro}</p>}
     </main>
   </div>
-}
-
-function EspacoProfessor({ token, perfil, atividades, onAtualizar, sair }: { token: string; perfil: api.Perfil; atividades: api.Atividade[]; onAtualizar: () => void; sair: () => void }) {
-  const [turmas, setTurmas] = useState<{ id: string; nome: string }[]>([])
-  const [nome, setNome] = useState('')
-  const [turmaId, setTurmaId] = useState('')
-  const [email, setEmail] = useState('')
-  const [titulo, setTitulo] = useState('')
-  const [tema, setTema] = useState('')
-  const [genero, setGenero] = useState('ARTIGO_DE_OPINIAO')
-  const [prazo, setPrazo] = useState('')
-  const [alunos, setAlunos] = useState<{ id: string | null; nome: string; status: string; etapa_atual: api.Etapa | null }[]>([])
-  const [erro, setErro] = useState('')
-  const [mensagem, setMensagem] = useState('')
-  const [consentimento, setConsentimento] = useState(false)
-  const [detalhe, setDetalhe] = useState<api.Producao | null>(null)
-  const [indicadores, setIndicadores] = useState<api.Indicadores | null>(null)
-  useEffect(() => { void api.listarTurmas(token).then(setTurmas).catch(error => setErro(erroDe(error))) }, [token])
-  async function executar(task: () => Promise<unknown>, success: string) {
-    setErro(''); try { await task(); setMensagem(success) } catch (error) { setErro(erroDe(error)) }
-  }
-  return <div className="processo-shell"><header className="processo-header"><strong>entrelinhas · Professor</strong><button onClick={sair}>Sair</button></header><main className="processo-main"><h1>Olá, {perfil.nome}.</h1><p>Organize turmas e atividades e acompanhe o processo dos estudantes.</p><div className="processo-colunas"><div className="processo-principal"><section className="painel processo-card"><h2>Nova turma</h2><form onSubmit={e => { e.preventDefault(); void executar(async () => { const created = await api.criarTurma(nome, token); setTurmas([...turmas, created]); setNome('') }, 'Turma criada.') }}><label htmlFor="turma-nome">Nome da turma</label><input id="turma-nome" value={nome} onChange={e => setNome(e.target.value)} required/><button className="botao-principal">Criar turma</button></form></section><section className="painel processo-card"><h2>Nova atividade</h2><form onSubmit={e => { e.preventDefault(); void executar(async () => { await api.criarAtividade({ turma_id: turmaId, titulo, tema, genero, prazo: new Date(prazo).toISOString(), descricao: '', orientacoes: '', criterios_avaliacao: '', aceita_apos_prazo: true }, token); setTitulo(''); setTema(''); onAtualizar() }, 'Atividade criada.') }}><label htmlFor="atividade-turma">Turma</label><select id="atividade-turma" value={turmaId} onChange={e => setTurmaId(e.target.value)} required><option value="">Selecione</option>{turmas.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select><label htmlFor="atividade-titulo">Título</label><input id="atividade-titulo" value={titulo} onChange={e => setTitulo(e.target.value)} required/><label htmlFor="atividade-tema">Tema</label><input id="atividade-tema" value={tema} onChange={e => setTema(e.target.value)} required/><label htmlFor="atividade-genero">Gênero</label><select id="atividade-genero" value={genero} onChange={e => setGenero(e.target.value)}><option value="ARTIGO_DE_OPINIAO">Artigo de opinião</option><option value="CARTA_ARGUMENTATIVA">Carta argumentativa</option><option value="CONTO">Conto</option><option value="CRONICA">Crônica</option><option value="RELATO">Relato</option><option value="RESENHA">Resenha</option><option value="OUTRO">Outro</option></select><label htmlFor="atividade-prazo">Prazo</label><input id="atividade-prazo" type="datetime-local" value={prazo} onChange={e => setPrazo(e.target.value)} required/><button className="botao-principal">Criar atividade</button></form></section></div><aside className="processo-lateral"><section className="painel processo-card"><h2>Matricular estudante</h2><form onSubmit={e => { e.preventDefault(); void executar(async () => { await api.matricular(turmaId, email, token); setEmail(''); setConsentimento(false) }, 'Estudante matriculado.') }}><label htmlFor="matricula-turma">Turma</label><select id="matricula-turma" value={turmaId} onChange={e => setTurmaId(e.target.value)} required><option value="">Selecione</option>{turmas.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select><label htmlFor="matricula-email">E-mail</label><input id="matricula-email" type="email" value={email} onChange={e => setEmail(e.target.value)} required/><label className="consentimento"><input type="checkbox" checked={consentimento} onChange={e => setConsentimento(e.target.checked)} required/> Confirmo o consentimento do responsável</label><button className="botao-principal" disabled={!consentimento}>Matricular</button></form></section><section className="painel processo-card"><h2>Acompanhamento</h2>{atividades.map(act => <div key={act.id}><button onClick={() => void api.acompanhamento(act.id, token).then(setAlunos).catch(error => setErro(erroDe(error)))}>{act.titulo} ↗</button></div>)}<ul>{alunos.map(a => <li key={a.id || a.nome}><button disabled={!a.id} onClick={() => a.id && void Promise.all([api.obterProducao(a.id, token), api.obterIndicadores(a.id, token)]).then(([prod, stats]) => { setDetalhe(prod); setIndicadores(stats) }).catch(error => setErro(erroDe(error)))}>{a.nome} · {a.status} · {a.etapa_atual ? ROTULOS[a.etapa_atual] : 'Ainda não iniciou'} ↗</button></li>)}</ul>{detalhe && <div className="versao-leitura"><h3>Produção do estudante</h3><p>{detalhe.conteudo.texto || detalhe.conteudo.planejamento || 'Ainda sem texto.'}</p>{indicadores && <p>Versões: {indicadores.versoes.reduce((n, item) => n + item.total, 0)} · Apoios: {indicadores.apoios.reduce((n, item) => n + item.total, 0)} · Colagens: {indicadores.colagens.reduce((n, item) => n + item.total, 0)}</p>}</div>}</section></aside></div>{mensagem && <p role="status" className="processo-mensagem">{mensagem}</p>}{erro && <p role="alert" className="erro">{erro}</p>}</main></div>
 }

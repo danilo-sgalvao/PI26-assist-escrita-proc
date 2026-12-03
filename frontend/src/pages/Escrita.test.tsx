@@ -9,6 +9,7 @@ vi.mock('../api/processo', () => ({
   meuPerfil: vi.fn(), listarAtividades: vi.fn(), iniciarProducao: vi.fn(), obterProducao: vi.fn(),
   listarVersoes: vi.fn(), listarApoios: vi.fn(), salvarVersao: vi.fn(), mudarEtapa: vi.fn(),
   submeter: vi.fn(), aceitarTermo: vi.fn(), pedirApoio: vi.fn(), registrarColagem: vi.fn(),
+  listarTurmas: vi.fn(), listarEstudantes: vi.fn(),
 }))
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 const atividade = { id: 'a1', turma_id: 't1', titulo: 'Texto de opinião', tema: 'Água', genero: 'ARTIGO_DE_OPINIAO', descricao: '', orientacoes: '', criterios_avaliacao: '', prazo: '2026-12-31T00:00:00Z', aceita_apos_prazo: true }
@@ -88,4 +89,16 @@ test('percorre as quatro etapas e submete a versão final', async () => {
   await waitFor(() => expect(api.submeter).toHaveBeenCalledWith('p1', { planejamento: 'Plano', texto: 'Texto final.' }, 'id'))
   expect(await screen.findByText(/Produção submetida/)).toBeInTheDocument()
   expect(screen.getByLabelText('Sua redação')).toBeDisabled()
+})
+
+test('abre o espaço do professor após autenticação de perfil autorizado', async () => {
+  preparar()
+  vi.mocked(api.meuPerfil).mockResolvedValue({ sub: 'prof', nome: 'Professora', email: 'prof@example.test', perfil: 'PROFESSOR', termo_aceito_em: null })
+  vi.mocked(api.listarTurmas).mockResolvedValue([])
+  render(<Escrita />)
+  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'prof@example.test' } })
+  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'senha' } })
+  fireEvent.click(screen.getByRole('button', { name: /entrar no meu espaço/i }))
+  expect(await screen.findByRole('heading', { name: 'Suas turmas' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Seu histórico' })).not.toBeInTheDocument()
 })

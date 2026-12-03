@@ -8,6 +8,9 @@ export type Versao = { numero: number; tipo: 'AUTOMATICA' | 'MARCADA'; etapa: Et
 export type Producao = { id: string; atividade_id: string; etapa_atual: Etapa; status: 'EM_ELABORACAO' | 'SUBMETIDA'; versao_final: number | null; atrasada: boolean; conteudo: Conteudo; ultima_versao: Versao | null }
 export type Apoio = { id_interacao: string; status: 'PROCESSANDO' | 'CONCLUIDA' | 'INDISPONIVEL'; etapa: Etapa; categoria: string | null; versao_numero: number; orientacoes: { tipo: string; texto: string; inicio?: number; fim?: number }[] }
 export type Comparacao = { de: number; para: number; trechos: { tipo: 'IGUAL' | 'INSERIDO' | 'REMOVIDO'; texto: string }[] }
+export type Turma = { id: string; nome: string }
+export type EstudanteMatriculado = { email: string }
+export type Acompanhamento = { id: string | null; nome: string; status: string; etapa_atual: Etapa | null; submetida_em: string | null }
 const enc = encodeURIComponent
 export const meuPerfil = (token: string) => request<Perfil>('/eu', token)
 export const aceitarTermo = (token: string) => request<{ aceito: boolean }>('/eu/termo', token, { method: 'POST', body: '{}' })
@@ -23,10 +26,11 @@ export const pedirApoio = (id: string, mensagem: string, trecho: string, conteud
 export const listarApoios = (id: string, token: string) => request<Apoio[]>(`/producoes/${enc(id)}/apoios`, token)
 export const comparar = (id: string, de: number, para: number, token: string) => request<Comparacao>(`/producoes/${enc(id)}/comparacao?de=${de}&para=${para}`, token)
 export const registrarColagem = (id: string, trecho: string, token: string) => request<{ id: string }>(`/producoes/${enc(id)}/colagens`, token, { method: 'POST', body: JSON.stringify({ trecho }) })
-export const listarTurmas = (token: string) => request<{ id: string; nome: string }[]>('/turmas', token)
-export const criarTurma = (nome: string, token: string) => request<{ id: string; nome: string }>('/turmas', token, { method: 'POST', body: JSON.stringify({ nome }) })
+export const listarTurmas = (token: string) => request<Turma[]>('/turmas', token)
+export const criarTurma = (nome: string, token: string) => request<Turma>('/turmas', token, { method: 'POST', body: JSON.stringify({ nome }) })
+export const listarEstudantes = (id: string, token: string) => request<EstudanteMatriculado[]>(`/turmas/${enc(id)}/estudantes`, token)
 export const matricular = (id: string, email: string, token: string) => request<{ email: string }>(`/turmas/${enc(id)}/estudantes`, token, { method: 'POST', body: JSON.stringify({ email, consentimento_responsavel: true }) })
 export const criarAtividade = (data: Omit<Atividade, 'id'>, token: string) => request<{ id: string }>('/atividades', token, { method: 'POST', body: JSON.stringify(data) })
-export const acompanhamento = (id: string, token: string) => request<{ id: string | null; nome: string; status: string; etapa_atual: Etapa | null }[]>(`/atividades/${enc(id)}/acompanhamento`, token)
+export const acompanhamento = (id: string, token: string) => request<Acompanhamento[]>(`/atividades/${enc(id)}/acompanhamento`, token)
 export type Indicadores = { tempo_por_etapa_segundos: Record<Etapa, number>; versoes: { etapa: Etapa; total: number; palavras_alteradas: number }[]; colagens: { etapa: Etapa; total: number }[]; apoios: { etapa: Etapa; categoria: string; total: number }[] }
 export const obterIndicadores = (id: string, token: string) => request<Indicadores>(`/producoes/${enc(id)}/indicadores`, token)
