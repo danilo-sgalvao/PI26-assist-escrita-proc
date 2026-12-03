@@ -1,4 +1,6 @@
 """Regras do infra/template.yaml que o sam validate não confere (DEF-003, #150)."""
+import importlib
+import sys
 import unittest
 from pathlib import Path
 
@@ -42,6 +44,18 @@ class TemplateTest(unittest.TestCase):
                     self.assertEqual((propriedades.get("Auth") or {}).get("Authorizer"), "Cognito")
         self.assertIn("POST /producoes", rotas)
         self.assertIn("GET /producoes/{id}/versoes", rotas)
+
+    def test_tabela_de_despacho_cobre_exatamente_as_rotas_do_template(self):
+        # Refatoração do escrita.py (Replace Conditional with Dispatch Table): rota no template sem função
+        # responderia 404, e função sem rota seria código morto. POST /producoes é o fluxo inicial (ingestao).
+        sys.path.insert(0, str(TEMPLATE.parent / "lambdas"))
+        escrita = importlib.import_module("escrita")
+        no_template = set()
+        for nome in ("Ingestao", "Consulta"):
+            for definicao in self.recursos[nome]["Properties"]["Events"].values():
+                no_template.add((definicao["Properties"]["Method"].upper(), definicao["Properties"]["Path"]))
+        no_template.discard(("POST", "/producoes"))
+        self.assertEqual(set(escrita.ROTAS), no_template)
 
     def test_saude_continua_aberta_sem_autorizador_padrao(self):
         api = self.recursos["ApiRest"]["Properties"]
