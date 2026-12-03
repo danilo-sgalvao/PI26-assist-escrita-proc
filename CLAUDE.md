@@ -159,8 +159,10 @@ A arquitetura e o design já iniciados no repositório são os permanentes, mesm
   - **stacks:**
     - `entrelinhas-base` (pré-requisitos): criada primeiro e apagada por último;
     - `entrelinhas-dev`: implantada à mão com `bash infra/scripts/implantar.sh dev`, que confere o change set e recusa substituir ou apagar recursos com dados;
-    - `entrelinhas-hml`: implantada pela pipeline, com tag `v*`;
-    - `entrelinhas-entrega`: provedor OIDC e papéis do GitHub;
+    - `entrelinhas-hml`: implantada pela pipeline, com tag `v*`. A `v2.0.0` entrou em 03/12/2026 na terceira tentativa, com o smoke test em 7/7. O Cognito de `hml` não tem usuários, porque o smoke test apaga os dele;
+    - `entrelinhas-entrega`: provedor OIDC e papéis do GitHub. Duas condições que travaram o primeiro deploy:
+      - o papel de entrega aceita o **sujeito imutável** do OIDC (`repo:dono@id/repo@id`), pelo parâmetro `PrefixoSujeito` (#162);
+      - o papel de execução só anexa as políticas gerenciadas da lista do `iam:AttachRolePolicy`, e a lista inclui a `AWSLambdaSQSQueueExecutionRole` (#163). Política nova no template exige atualizar essa stack antes;
     - `entrelinhas` e `entrelinhas-f3`: da demonstração de 27/11, com o banco `entrelinhas` e o código antigo. Falta decidir quando apagá-las;
   - **tags:** `1.0.0` (27/11/2026) e `v2.0.0` (02/12/2026, `11020b0`). A pipeline só aceita o prefixo `v`;
   - no primeiro deploy, o modelo foi o `amazon.nova-lite-v1:0`, o único modelo de texto da Amazon com chamada direta (*on-demand*) na região;
@@ -243,9 +245,10 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
     - recusa do pedido de escrita;
     - indicadores e acompanhamento do professor;
     - 401, 403 e 400 nos casos esperados.
-  - **Estado dos recursos em 03/12:** NAT **ligado** e RDS **ligado** para a entrega. Desligar depois da apresentação (07/12), se nenhum ambiente estiver em uso.
+  - **Estado dos recursos em 03/12:** NAT **ligado** e RDS **ligado** para a entrega, com `entrelinhas-dev` e `entrelinhas-hml` no ar. Desligar depois da apresentação (07/12), se nenhum ambiente estiver em uso.
 
-  Os detalhes estão no registro de implantação, que ainda precisa de uma seção para as sessões de 02 e 03/12.
+  Os detalhes estão no registro de implantação (seções de 02/12 e 03/12).
+- **Criação de stack que falha trava o rollback:** o `Deny` do papel de execução (RN04) impede o CloudFormation de apagar o Cognito, e a stack fica em `ROLLBACK_FAILED`. Os buckets e as tabelas ficam para trás (`Retain`). A limpeza está em `docs/operacao/deploy-continuo.md`, seção 5. Na tentativa seguinte, o bucket das redações, que tem nome fixo, precisa já ter sido apagado.
 - **Defeitos:**
   - **DEF-002** (issue #137, aberta): a tela de escrita tenta reconectar o WebSocket a cada 15 s, sem fim, com o mesmo access token, que vence em 1 h. Uma aba esquecida gerou cerca de 9 mil chamadas recusadas ao autorizador entre 27 e 29/11. A consulta a cada 10 s também falha em silêncio quando o ID token vence.
   - **DEF-003** (#150) e **DEF-004** (#157): corrigidos nos PRs #151 e #158.
@@ -263,6 +266,7 @@ O deploy cria recursos cobrados. O PostgreSQL e a rede vêm da stack de pré-req
       - O #143 mexe no processador antigo e precisa de rebase.
     - **#135** (Enzo, protótipo T05): com pedido de mudanças.
     - **#160:** rascunho do relatório de Implantação e Entrega, com prints a completar.
+  - **PRs #162 e #163** (correções da `entrelinhas-entrega`, 03/12/2026): integrados com a CI verde, mas sem revisor, a pedido de Danilo, por causa do prazo da entrega. A revisão fica para depois.
   - A branch `feat/rf05-rf06-historico-comparacao` (Enzo, componente `HistoricoProcesso`) não tem PR e partiu do #149 antes do merge.
   - **Palavra de fechamento:** "Fecha #n" não fecha issue no GitHub; use `Closes #n` (o modelo de PR ainda usa "Fecha", ver #139).
 - O **cronograma é fixo** (B12): 6 semanas, 10 h por pessoa por semana. A v1.2 tem 151 h de tarefas (a v1.1 tinha 144 h) e 5 h de reserva. A área B (frontend) só tem 0,5 h de reserva. Nenhuma área passa de 6,5 h de tarefas por semana. Essas horas foram estimadas para a arquitetura anterior.
