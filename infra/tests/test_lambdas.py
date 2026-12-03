@@ -189,6 +189,9 @@ class TestLambdas(unittest.TestCase):
             self.assertEqual(processador.ler_texto_s3({"Body": io.BytesIO(b"abcd")}), "abcd")
             with self.assertRaisesRegex(ValueError, "Redação excede limite"):
                 processador.ler_texto_s3({"Body": io.BytesIO(b"abcde")})
+            # Mesma função para o pedido de apoio e o conteúdo da produção (antes, três cópias do bloco).
+            with self.assertRaisesRegex(ValueError, "Pedido excede limite"):
+                processador.ler_texto_s3({"Body": io.BytesIO(b"abcde")}, "Pedido")
 
     def test_processamento_salva_e_notifica_usuario(self):
         tabela = MagicMock(); tabela.get_item.return_value = {}
