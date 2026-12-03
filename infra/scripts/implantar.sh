@@ -2,7 +2,8 @@
 # Implanta a aplicação num ambiente: gera o change set, confere e só então executa.
 # Uso: bash infra/scripts/implantar.sh <dev|hml>
 # Opcionais: PILHA_BASE (entrelinhas-base), BANCO (entrelinhas_<ambiente>), MODELO (ARN do Bedrock),
-# EMAIL_ALARMES (exige o parâmetro EmailAlarmes, que entra no template com a T106, #112), SAM e PYTHON.
+# EMAIL_ALARMES (exige o parâmetro EmailAlarmes, que entra no template com a T106, #112), PAPEL_EXECUCAO (ARN),
+# SAM e PYTHON.
 # Roda no Linux, no WSL, no CloudShell e no Git Bash do Windows (AWS CLI com \r\n, SAM CLI como sam.cmd).
 set -euo pipefail
 
@@ -56,12 +57,15 @@ done
 PARAMETROS+=("DatabaseName=$BANCO" "BedrockModelArn=$MODELO")
 if [ -n "${EMAIL_ALARMES:-}" ]; then PARAMETROS+=("EmailAlarmes=$EMAIL_ALARMES"); fi
 
+EXTRAS=()
+if [ -n "${PAPEL_EXECUCAO:-}" ]; then EXTRAS+=(--role-arn "$PAPEL_EXECUCAO"); fi
+
 cd "$RAIZ"
 "$SAM" build --template-file infra/template.yaml --use-container
 REGISTRO="$(mktemp)"
 trap 'rm -f "$REGISTRO"' EXIT
 "$SAM" deploy --config-file "$INFRA/samconfig.toml" --config-env "$AMBIENTE" \
-  --no-execute-changeset --parameter-overrides "${PARAMETROS[@]}" | tee "$REGISTRO"
+  --no-execute-changeset ${EXTRAS[@]+"${EXTRAS[@]}"} --parameter-overrides "${PARAMETROS[@]}" | tee "$REGISTRO"
 
 CHANGE_SET="$(grep -oE 'arn:aws:cloudformation:[^[:space:]]+:changeSet/[^[:space:]]+' "$REGISTRO" | tail -n 1 || true)"
 if [ -z "$CHANGE_SET" ]; then
