@@ -184,6 +184,15 @@ class TestLambdas(unittest.TestCase):
             executar.assert_called_once_with("bucket", f"redacoes/{ID}.txt", "v1", ID)
             with self.assertRaises(ValueError): processador.ler_eventos_s3(json.dumps(evento_s3("null")))
 
+    def test_leitura_s3_aceita_limite_e_rejeita_um_byte_a_mais(self):
+        with patch.object(processador, "MAX_BYTES", 4):
+            self.assertEqual(processador.ler_texto_s3({"Body": io.BytesIO(b"abcd")}), "abcd")
+            with self.assertRaisesRegex(ValueError, "Redação excede limite"):
+                processador.ler_texto_s3({"Body": io.BytesIO(b"abcde")})
+            # Mesma função para o pedido de apoio e o conteúdo da produção (antes, três cópias do bloco).
+            with self.assertRaisesRegex(ValueError, "Pedido excede limite"):
+                processador.ler_texto_s3({"Body": io.BytesIO(b"abcde")}, "Pedido")
+
     def test_processamento_salva_e_notifica_usuario(self):
         tabela = MagicMock(); tabela.get_item.return_value = {}
         dynamo = MagicMock(); dynamo.Table.return_value = tabela

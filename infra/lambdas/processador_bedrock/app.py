@@ -19,6 +19,7 @@ CATALOGO = json.loads((Path(__file__).with_name("catalogo.json")).read_text(enco
 ITENS = {item["codigo"]: item for item in CATALOGO["itens"]}
 RESERVA = CATALOGO["reserva"]
 PALAVRAS_DO_TRECHO = 12
+MAX_BYTES = 100_000
 # O modelo responde preenchendo uma ferramenta cujo esquema só aceita códigos do catálogo e números
 # de parágrafo e frase. O esquema orienta o modelo, mas a garantia é a conferência determinística
 # em conferir(): nada escrito pelo modelo chega ao estudante.
@@ -80,6 +81,15 @@ def trecho(frase):
     palavras = frase.split()
     inicio = " ".join(palavras[:PALAVRAS_DO_TRECHO])
     return inicio + ("…" if len(palavras) > PALAVRAS_DO_TRECHO else "")
+
+
+def ler_texto_s3(objeto, descricao="Redação"):
+    """Lê no máximo um byte além do limite para detectar objetos grandes sem carregá-los inteiros."""
+    with objeto["Body"] as stream:
+        dados = stream.read(MAX_BYTES + 1)
+    if len(dados) > MAX_BYTES:
+        raise ValueError(f"{descricao} excede limite")
+    return dados.decode("utf-8")
 
 
 def conferir(resposta, estrutura):
@@ -223,11 +233,7 @@ def processar(bucket, chave, versao, producao):
         raise ValueError("Versão divergente")
     if not existente:
         objeto = boto3.client("s3").get_object(Bucket=bucket, Key=chave, VersionId=versao)
-        with objeto["Body"] as stream:
-            dados = stream.read(100_001)
-        if len(dados) > 100_000:
-            raise ValueError("Redação excede limite")
-        sugestoes = analisar(dados.decode("utf-8"))
+        sugestoes = analisar(ler_texto_s3(objeto))
         try:
             tabela.put_item(Item={"id_producao": producao, "versao_s3": versao, "sugestoes": sugestoes}, ConditionExpression="attribute_not_exists(id_producao)")
         except tabela.meta.client.exceptions.ConditionalCheckFailedException:
@@ -264,20 +270,11 @@ def processar_pedido(bucket, chave, versao, producao, interacao):
     if status == "CONCLUIDA":
         return
     s3 = boto3.client("s3")
-    objeto = s3.get_object(Bucket=bucket, Key=chave, VersionId=versao)
-    with objeto["Body"] as stream:
-        raw = stream.read(100_001)
-    if len(raw) > 100_000:
-        raise ValueError("Pedido excede limite")
-    pedido = json.loads(raw)
+    pedido = json.loads(ler_texto_s3(s3.get_object(Bucket=bucket, Key=chave, VersionId=versao), "Pedido"))
     if pedido.get("versao_s3") != versao_texto or pedido.get("versao_numero") != numero:
         raise ValueError("Versão do pedido divergente")
-    objeto = s3.get_object(Bucket=bucket, Key=f"producoes/{producao}/conteudo.json", VersionId=versao_texto)
-    with objeto["Body"] as stream:
-        raw = stream.read(100_001)
-    if len(raw) > 100_000:
-        raise ValueError("Texto excede limite")
-    texto = json.loads(raw)["texto"]
+    conteudo = s3.get_object(Bucket=bucket, Key=f"producoes/{producao}/conteudo.json", VersionId=versao_texto)
+    texto = json.loads(ler_texto_s3(conteudo, "Texto"))["texto"]
     mensagem = pedido.get("mensagem", "")
     if not isinstance(mensagem, str) or not isinstance(texto, str):
         raise ValueError("Pedido inválido")
