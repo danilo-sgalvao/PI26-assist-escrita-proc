@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 0.1 |
-| Data | 30/11/2026 |
-| Autor | Luiz Augusto Godinho (com apoio de IA) |
+| Versão | 0.2 |
+| Data | 02/12/2026 (v0.1: 30/11/2026) |
+| Autor | Luiz Augusto Godinho (com apoio de IA); v0.2 por Danilo Galvão, com os ajustes da revisão de Felipe Nunes |
 | Revisor | Pendente |
 | Estado | Proposta. **Os procedimentos não foram ensaiados na conta AWS** |
 | Tarefa | T107 (#113), só a parte do documento. A rotina automática de reconciliação continua pendente |
@@ -39,7 +39,11 @@ As severidades e os prazos são os da seção 9.6 do plano v1.2 (Tabela 88). Os 
    ```
 
 2. **Houve deploy recente?** Se o problema começou nele, volte a versão antes de depurar.
-3. **O que dizem os logs?** Filtre por `id_producao`, ou por `level = "ERROR"`.
+3. **O que dizem os logs?** O que dá para filtrar depende de a T106 (#143) já estar integrada:
+   - **Hoje, sem a T106:**
+     - `ingestao` e `consulta` registram `Falha inesperada em <método> <rota>: <tipo> (sqlstate=<código>)` (DEF-003), sem `id_producao` nem texto. Procure por `Falha inesperada` nos grupos `/aws/lambda/<função>`;
+     - o processador registra só `Falha no processamento de mensagem`, sem `id_producao` nem tipo da exceção. A mensagem que falhou se acha pela DLQ (seção 4), que traz a chave do objeto e, nela, o `id_producao`.
+   - **Com a T106:** os logs passam a ser JSON com `id_producao` e nível, e dá para filtrar por `id_producao` ou por `level = "ERROR"`. Confira os campos no template antes de usar o filtro.
 
 | Sintoma | Causa provável | Seção |
 |---|---|---|
@@ -51,7 +55,9 @@ As severidades e os prazos são os da seção 9.6 do plano v1.2 (Tabela 88). Os 
 
 ## 4. Mensagens na DLQ
 
-Uma mensagem chega à `FilaFalhas` depois de 5 tentativas e fica 14 dias. Ela traz só a referência do objeto, e não o texto.
+Uma mensagem chega à `FilaFalhas` depois de 5 tentativas e traz só a referência do objeto, e não o texto.
+
+**Prazo para agir:** a retenção é de 14 dias, mas, em filas SQS padrão, o prazo conta desde a entrada da mensagem na **fila de origem**. Quando a mensagem vai para a DLQ, ela mantém a data original. O tempo que resta na DLQ é, portanto, 14 dias menos o tempo que ela passou nas tentativas. Trate a DLQ no mesmo dia em que o alarme ou a contagem acusar mensagens.
 
 1. Conte as mensagens e descubra a causa pelos logs. **Não reprocesse antes de corrigir**: elas voltariam para a DLQ e gastariam chamadas ao modelo.
 
@@ -109,7 +115,7 @@ Não regrave o objeto para gerar outro evento: isso criaria uma versão nova, e 
 | `ClientError` em toda chamada | Permissão ou modelo indisponível na região | Conferir `BedrockModelArn` e o acesso ao modelo |
 | "Resposta do modelo fora do formato" | O modelo fugiu da ferramenta | Não é falha: o aluno recebeu a orientação de reserva (FA02). Se for frequente, levar à T94 |
 
-O log guarda só o tipo do erro. Para distinguir os casos de `ClientError`, veja o X-Ray ou as métricas do Bedrock. **Não troque de modelo na urgência** sem registrar: a escolha é do ADR-006 (#73). O aluno pode continuar escrevendo (RNF08).
+Sem a T106, o log do processador não guarda nem o tipo do erro (seção 3). Com ela, guarda só o tipo. Para distinguir os casos de `ClientError`, veja o X-Ray ou as métricas do Bedrock. **Não troque de modelo na urgência** sem registrar: a escolha é do ADR-006 (#73). O aluno pode continuar escrevendo (RNF08).
 
 ## 7. Autorizador e WebSocket
 
@@ -118,7 +124,7 @@ O WebSocket é um atalho: sem ele, a página consulta a cada 10 s. Muitos `Unaut
 ## 8. Encerramento da sessão
 
 1. DLQ vazia e nenhuma revisão presa sem explicação.
-2. NAT desligado e banco parado (`infra/README.md`). O RDS religa sozinho depois de 7 dias.
+2. **Só em ambiente de teste ou demonstração que possa ficar fora do ar:** NAT desligado e banco parado (`infra/README.md`). O RDS religa sozinho depois de 7 dias. **Num ambiente em uso, como o piloto com turma, não desligue nada.** Sem o NAT, as Lambdas perdem o acesso ao Bedrock e ao Cognito. Sem o banco, nenhuma rota funciona. Antes de desligar, confirme que nenhum ambiente que dependa da `entrelinhas-base` está em uso: `dev` e `hml` usam a mesma instância.
 3. Registro da sessão escrito e DEF aberto, se for o caso.
 
 ## 9. Ensaios
