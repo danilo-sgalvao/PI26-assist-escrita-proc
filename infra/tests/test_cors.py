@@ -1,6 +1,8 @@
+import json
 import os
 import sys
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +18,14 @@ class CorsTest(unittest.TestCase):
                 self.assertEqual(resultado["headers"]["Access-Control-Allow-Origin"], "https://exemplo.cloudfront.net")
                 self.assertEqual(resultado["headers"]["Access-Control-Allow-Headers"], "Content-Type,Authorization")
                 self.assertEqual(resultado["headers"]["Access-Control-Allow-Methods"], "GET,POST,OPTIONS")
+
+    def test_resposta_serializa_numeros_do_dynamodb_DEF004(self):
+        # O DynamoDB devolve números como Decimal: posições do trecho viram int, frações viram float.
+        corpo = resposta(200, {"inicio": Decimal("12"), "fim": Decimal("57"), "media": Decimal("2.5")})["body"]
+        self.assertEqual(json.loads(corpo), {"inicio": 12, "fim": 57, "media": 2.5})
+        self.assertIn('"inicio": 12,', corpo)
+        with self.assertRaises(TypeError):
+            resposta(200, {"objeto": object()})
 
 
 if __name__ == "__main__":
