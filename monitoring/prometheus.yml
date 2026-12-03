@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 30s
+# Os alvos vêm de monitoring/alvos/*.json, gerados por configurar-alvos.sh a partir da saída UrlRest da stack.
+# O Prometheus relê os arquivos sozinho: trocar de ambiente não exige reiniciar nada.
+scrape_configs:
+  # Disponibilidade e latência da entrada da API (GET /saude, sem autenticação).
+  - job_name: api_saude
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    file_sd_configs:
+      - files: [/etc/prometheus/alvos/saude.json]
+    relabel_configs: &sonda
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+  # Rota de escrita sem token: o esperado é 401 do autorizador Cognito. 200 ou 5xx viram falha (DEF-003).
+  - job_name: api_protegida
+    metrics_path: /probe
+    params:
+      module: [http_401]
+    file_sd_configs:
+      - files: [/etc/prometheus/alvos/protegida.json]
+    relabel_configs: *sonda
