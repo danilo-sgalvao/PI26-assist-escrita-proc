@@ -3,6 +3,7 @@ import base64
 import binascii
 import hashlib
 import json
+import logging
 import os
 import re
 import uuid
@@ -13,8 +14,9 @@ import boto3
 
 from comum import banco, resposta
 
+log = logging.getLogger(__name__)
 MAX_BYTES = 100_000
-ETAPAS = ("PLANEJAR", "ESCREVER", "REVISAR", "REESCREVER")
+ETAPAS =("PLANEJAR", "ESCREVER", "REVISAR", "REESCREVER")
 GENEROS = ("ARTIGO_DE_OPINIAO", "CARTA_ARGUMENTATIVA", "CONTO", "CRONICA", "RELATO", "RESENHA", "OUTRO")
 
 
@@ -464,5 +466,9 @@ def handler(event):
         if error.codigo:
             data["codigo"] = error.codigo
         return resposta(error.status, data)
-    except Exception:  # noqa: BLE001 - não expõe detalhes de falhas de armazenamento ao cliente
+    except Exception as falha:  # noqa: BLE001 - não expõe detalhes de falhas de armazenamento ao cliente
+        # DEF-003: registra só o tipo e o código SQLSTATE. A mensagem e o traceback podem trazer e-mail,
+        # texto do aluno ou valores de chave (RNF01), por isso ficam fora do log.
+        log.error("Falha inesperada em %s %s: %s (sqlstate=%s)", event.get("httpMethod"), event.get("resource"),
+                  type(falha).__name__, getattr(falha, "sqlstate", None))
         return resposta(503, {"mensagem": "Serviço temporariamente indisponível."})

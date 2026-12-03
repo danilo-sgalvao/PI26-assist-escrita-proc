@@ -91,6 +91,22 @@ class EscritaIntegrada(unittest.TestCase):
                     with self.assertRaises(psycopg.errors.InsufficientPrivilege, msg=f"{operation} {table}"):
                         conn.execute(statement)
 
+    @unittest.skipUnless(os.getenv("TEST_APP_ROLE"), "Papel da aplicação não configurado")
+    def test_websocket_registra_conexao_com_papel_da_aplicacao_DEF003(self):
+        # Mesmo comando do conexao_websocket: o ON CONFLICT DO UPDATE exige UPDATE em aluno_sub.
+        upsert = ("INSERT INTO conexoes (connection_id, aluno_sub) VALUES (%s,%s) "
+                  "ON CONFLICT (connection_id) DO UPDATE SET aluno_sub=EXCLUDED.aluno_sub")
+        with psycopg.connect(self.dsn) as conn:
+            conn.execute(f"SET ROLE {os.environ['TEST_APP_ROLE']}")
+            conn.execute(upsert, ("def003", "aluno-a"))
+            conn.execute(upsert, ("def003", "aluno-b"))
+            self.assertEqual(conn.execute("SELECT aluno_sub FROM conexoes WHERE connection_id='def003'").fetchone()[0], "aluno-b")
+            conn.execute("DELETE FROM conexoes WHERE connection_id='def003'")
+        with psycopg.connect(self.dsn) as conn:
+            conn.execute(f"SET ROLE {os.environ['TEST_APP_ROLE']}")
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("UPDATE conexoes SET connection_id='outra' WHERE false")
+
     def test_caminho_completo_e_autorizacao(self):
         teacher = {"sub": "prof", "email": "prof@example.test", "cognito:groups": "[professores]"}
         student = {"sub": "aluno", "email": "aluno@example.test", "cognito:groups": "[estudantes]"}
@@ -151,6 +167,24 @@ class EscritaIntegrada(unittest.TestCase):
         self.assertEqual(self.call("POST", "/producoes/{id}/versoes", student,
                                    {"planejamento": "Ideias", "texto": "Mudança indevida"}, {"id": pid})[0], 409)
         self.assertEqual(self.call("GET", "/atividades/{id}/acompanhamento", teacher, params={"id": aid})[1][0]["status"], "SUBMETIDA")
+
+
+class RegistroDeFalha(unittest.TestCase):
+    def test_falha_inesperada_registra_tipo_sem_dados_pessoais_DEF003(self):
+        class FalhaDoBanco(Exception):
+            sqlstate = "23505"
+
+        evento = {"httpMethod": "GET", "resource": "/eu",
+                  "requestContext": {"authorizer": {"claims": {"sub": "s", "email": "aluno@example.test"}}}}
+        falha = FalhaDoBanco("Key (email)=(aluno@example.test) already exists")
+        with patch.object(escrita, "executar", side_effect=falha), self.assertLogs(escrita.log, level="ERROR") as registro:
+            resposta = escrita.handler(evento)
+        self.assertEqual(resposta["statusCode"], 503)
+        saida = "\n".join(registro.output)
+        self.assertIn("FalhaDoBanco", saida)
+        self.assertIn("23505", saida)
+        self.assertIn("GET /eu", saida)
+        self.assertNotIn("aluno@example.test", saida)
 
 
 class OrientacoesEstruturadas(unittest.TestCase):
