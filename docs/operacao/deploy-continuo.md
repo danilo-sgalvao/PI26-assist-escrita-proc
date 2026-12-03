@@ -38,7 +38,7 @@ Sem tag nada acontece: o workflow não roda em PR nem em push na `main`, e não 
 ## 3. Antes de cada deploy
 
 - **Ligue o NAT e o banco** (`infra/README.md`). Sem eles, o deploy passa, mas o smoke test falha.
-- **Aplique as migrações** pelo CloudShell. O workflow não as aplica, porque o banco é privado (T73, #79).
+- **Aplique as migrações** no banco de `hml` pelo CloudShell: `bash infra/scripts/preparar-banco.sh entrelinhas-base entrelinhas_hml`. Na primeira vez, o script cria o banco. O workflow não aplica as migrações, porque o banco é privado (T73, #79).
 - Ao terminar, **desligue o NAT e o banco** e registre a sessão no `infra/registro-implantacao.md`.
 
 ## 4. O que o smoke test confere
@@ -56,7 +56,7 @@ Se o smoke test falhar, a versão **já está no ar**: siga o guia de release e 
 
 ## 6. Relação com o PR #141
 
-O #141 publica a SPA a cada push na `main`. Este fluxo publica backend e site juntos, por tag, como pede a T105. Os dois não devem coexistir: se ambos forem aceitos, o site pode ir ao ar sem o backend correspondente.
+O #141 foi reduzido à refatoração do processador e não publica mais a SPA. Este fluxo é o único que implanta, e publica backend e site juntos, por tag, como pede a T105.
 
 ## 7. Uso de IA
 

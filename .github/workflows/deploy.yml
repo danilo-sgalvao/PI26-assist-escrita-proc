@@ -78,7 +78,7 @@ jobs:
           use-installer: true
       - name: Testes do commit implantado
         run: |
-          python -m pip install -q -r infra/lambdas/requirements.txt
+          python -m pip install -q -r infra/lambdas/requirements.txt pyyaml==6.0.2
           python -m unittest discover -s infra/tests
       - uses: aws-actions/configure-aws-credentials@v4
         with:
