@@ -30,6 +30,8 @@ Sem tag nada acontece: o workflow não roda em PR nem em push na `main`, e não 
    aws cloudformation deploy --stack-name entrelinhas-entrega --template-file infra/entrega-github.yaml --capabilities CAPABILITY_IAM --region us-east-2
    ```
 
+   O papel só aceita o `sub` do token que começa por `PrefixoSujeito`. O repositório usa o **sujeito imutável** do GitHub, com os IDs do dono e do repositório (`repo:dono@id/repo@id`), e não só os nomes. Confira o valor com `gh api repos/{dono}/{repo}/actions/oidc/customization/sub` (campo `sub_claim_prefix`). Com o prefixo errado, o passo de credenciais falha com `Not authorized to perform sts:AssumeRoleWithWebIdentity` (03/12/2026, primeiro deploy da `v2.0.0`).
+
 2. **GitHub, ambiente `hml`:** crie em *Settings > Environments*, com **revisor obrigatório** e *deployment* limitado a tags `v*`. Crie antes da primeira tag: um ambiente inexistente é criado sozinho e sem proteção.
 3. **Variáveis do ambiente:** `AWS_PAPEL_ENTREGA` e `AWS_PAPEL_EXECUCAO`, com as saídas da stack.
 4. **Regra de tags:** bloqueie mover e apagar tags `v*` (*Settings > Rules*).
