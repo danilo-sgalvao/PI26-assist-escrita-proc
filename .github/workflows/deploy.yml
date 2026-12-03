@@ -1,0 +1,95 @@
+# Deploy contínuo em homologação (T105, #111): só por tag v* ou à mão. Nunca roda em PR nem em push na main.
+# Credenciais temporárias por OIDC (infra/entrega-github.yaml): não há chave da AWS guardada no GitHub.
+name: Deploy (hml)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag a implantar (por exemplo, uma anterior, para voltar)
+        required: true
+        type: string
+
+permissions: {}
+
+# Um deploy por vez e sem cancelar: interromper no meio deixaria a stack ou o site pela metade.
+concurrency:
+  group: deploy-hml
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    name: Confere a tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: A tag existe, segue o padrão e está na main
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Tag fora do padrão vX.Y.Z: $TAG"; exit 1; }
+          commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          git merge-base --is-ancestor "$commit" origin/main || { echo "::error::A tag $TAG não está na main"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  implantar:
+    name: Implanta em hml
+    needs: conferir
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: hml
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.conferir.outputs.commit }}
+          persist-credentials: false
+      - name: Confere a configuração
+        env:
+          PAPEL: ${{ vars.AWS_PAPEL_ENTREGA }}
+          EXECUCAO: ${{ vars.AWS_PAPEL_EXECUCAO }}
+        run: test -n "$PAPEL" && test -n "$EXECUCAO" || { echo "::error::Defina as variáveis AWS_PAPEL_ENTREGA e AWS_PAPEL_EXECUCAO no ambiente hml (docs/operacao/deploy-continuo.md)"; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - name: Testes do commit implantado
+        run: |
+          python -m pip install -q -r infra/lambdas/requirements.txt pyyaml==6.0.2
+          python -m unittest discover -s infra/tests
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PAPEL_ENTREGA }}
+          aws-region: us-east-2
+          role-duration-seconds: 3600
+      - name: Backend
+        env:
+          PAPEL_EXECUCAO: ${{ vars.AWS_PAPEL_EXECUCAO }}
+        run: bash infra/scripts/implantar.sh hml
+      - name: Site
+        run: bash infra/scripts/publicar-site.sh entrelinhas-hml
+      - name: Smoke test
+        run: python infra/scripts/teste_fumaca.py entrelinhas-hml

@@ -2,11 +2,17 @@
 import os
 
 import boto3
+from escrita import handler as escrita_handler
 
 from comum import banco, resposta
 
 
 def lambda_handler(event, context):
+    if event.get("resource"):
+        result = escrita_handler(event)
+        if event["resource"] != "/producoes/{id}" or result["statusCode"] != 404:
+            return result
+        # Revisões da versão inicial continuam consultáveis pelos seus proprietários.
     aluno = ((event.get("requestContext", {}).get("authorizer") or {}).get("claims") or {}).get("sub")
     if not aluno:
         return resposta(401, {"mensagem": "Autenticação necessária."})

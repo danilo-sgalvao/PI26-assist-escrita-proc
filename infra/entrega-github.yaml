@@ -1,0 +1,193 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Confiança entre o GitHub Actions e a conta AWS por OIDC (T105). Criada uma vez, à mão, por quem administra
+  a conta. Dois papéis: o de entrega, assumido pelo GitHub, e o de execução, usado só pelo CloudFormation.
+
+Parameters:
+  Repositorio:
+    Type: String
+    Default: danilo-sgalvao/PI26-assist-escrita-proc
+  Pilha:
+    Type: String
+    Default: entrelinhas-hml
+    AllowedValues: [entrelinhas-hml]
+    Description: Única stack que o GitHub pode implantar
+  PilhaBase:
+    Type: String
+    Default: entrelinhas-base
+  ProvedorExistente:
+    Type: String
+    Default: ''
+    Description: ARN do provedor OIDC do GitHub, se a conta já tiver um. Vazio cria.
+
+Conditions:
+  CriaProvedor: !Equals [!Ref ProvedorExistente, '']
+
+Resources:
+  Provedor:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CriaProvedor
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  PapelEntrega:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CriaProvedor, !Ref Provedor, !Ref ProvedorExistente]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Só jobs do ambiente hml deste repositório. Um PR ou um push comum não consegue assumir.
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repositorio}:environment:hml'
+      Policies:
+        - PolicyName: entrega
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: LerSaidas
+                Effect: Allow
+                Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackResource]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${PilhaBase}/*'
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Pilha}/*'
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aws-sam-cli-managed-default/*'
+              - Sid: CriarChangeSet
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Pilha}/*'
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Sid: Implantar
+                Effect: Allow
+                # Sem DeleteStack: o GitHub não apaga o ambiente.
+                Action:
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplate
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${Pilha}/*'
+              - Sid: ResumoDoTemplate
+                Effect: Allow
+                Action: cloudformation:GetTemplateSummary
+                Resource: '*'
+              - Sid: PacotesDoSam
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-*/${Pilha}/*'
+              - Sid: BucketDoSam
+                Effect: Allow
+                Action: [s3:ListBucket, s3:GetBucketLocation]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-*'
+              - Sid: PassarPapelDeExecucao
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt PapelExecucao.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+              - Sid: PublicarSite
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${Pilha}-bucketfrontend-*/*'
+              - Sid: InvalidarCache
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*'
+              - Sid: UsuariosSinteticos
+                Effect: Allow
+                Action: [cognito-idp:AdminCreateUser, cognito-idp:AdminSetUserPassword, cognito-idp:AdminDeleteUser]
+                Resource: !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/ambiente: hml
+
+  PapelExecucao:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: recursos-da-aplicacao
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # Serviços do template. A conta é só do projeto, e nenhuma ação alcança RDS ou a rede.
+              - Effect: Allow
+                Action:
+                  - apigateway:*
+                  - cloudfront:*
+                  - cloudwatch:*
+                  - codedeploy:*
+                  - cognito-idp:*
+                  - dynamodb:*
+                  - lambda:*
+                  - logs:*
+                  - sns:*
+                  - sqs:*
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeVpcs
+                  - cloudformation:CreateChangeSet
+                Resource: '*'
+              - Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${Pilha}-*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${Pilha}-*/*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-*/*'
+              - Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:PassRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Pilha}-*'
+              - Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${Pilha}-*'
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN:
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole'
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSCodeDeployRoleForLambda'
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess'
+                      - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXRayDaemonWriteAccess'
+              # O RN04 não depende da boa vontade do deploy: apagar texto ou tabela é negado aqui também.
+              - Effect: Deny
+                Action: [s3:DeleteObject, s3:DeleteObjectVersion, s3:DeleteBucket, dynamodb:DeleteTable, dynamodb:DeleteItem, cognito-idp:DeleteUserPool]
+                Resource: '*'
+
+Outputs:
+  PapelEntrega:
+    Description: Vai na variável AWS_PAPEL_ENTREGA do ambiente hml do GitHub
+    Value: !GetAtt PapelEntrega.Arn
+  PapelExecucao:
+    Description: Vai na variável AWS_PAPEL_EXECUCAO do ambiente hml do GitHub
+    Value: !GetAtt PapelExecucao.Arn

@@ -33,10 +33,14 @@ async function cognitoSenha(desafio: Desafio, novaSenha: string) {
   return data
 }
 
-async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
   if (!api) throw new Error('A conexão com a API ainda não foi configurada.')
   const response = await fetch(`${api}${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: token, ...options.headers } })
-  if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? 'Sua sessão expirou ou você não tem acesso. Entre novamente.' : 'Não foi possível concluir a operação. Tente novamente.')
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { mensagem?: unknown } | null
+    const message = typeof detail?.mensagem === 'string' ? detail.mensagem : null
+    throw new Error(message || (response.status === 401 || response.status === 403 ? 'Sua sessão expirou ou você não tem acesso. Entre novamente.' : 'Não foi possível concluir a operação. Tente novamente.'))
+  }
   return response.json() as Promise<T>
 }
 export const enviar = (texto: string, token: string) => request<Revisao>('/producoes', token, { method: 'POST', body: JSON.stringify({ texto, consentimento: true }) })

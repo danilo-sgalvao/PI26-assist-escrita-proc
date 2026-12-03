@@ -1,6 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Fundação da arquitetura assíncrona do Assistente de Escrita Processual
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 
 Parameters:
   FrontendOrigin:
@@ -51,6 +54,26 @@ Resources:
       UsernameAttributes: [email]
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
+
+  GrupoEstudantes:
+    Type: AWS::Cognito::UserPoolGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Identifica estudantes nas rotas de escrita.
+        must: Manter o nome estudantes, consumido pela autorização da API.
+    Properties:
+      GroupName: estudantes
+      UserPoolId: !Ref Identidade
+
+  GrupoProfessores:
+    Type: AWS::Cognito::UserPoolGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Identifica professores nas rotas de turma, atividade e acompanhamento.
+        must: Manter o nome professores, consumido pela autorização da API.
+    Properties:
+      GroupName: professores
+      UserPoolId: !Ref Identidade
 
   ClienteIdentidade:
     Type: AWS::Cognito::UserPoolClient
@@ -230,6 +253,10 @@ Resources:
                 AWS:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-${AWS::AccountId}-${AWS::Region}-redacoes'
 
   BucketRedacoes:
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Guarda textos versionados e dispara apenas pedidos e revisões legadas.
+        must: Manter versionamento, criptografia, bloqueio público e prefixos de notificação separados.
     Type: AWS::S3::Bucket
     DependsOn: PoliticaTopico
     DeletionPolicy: Retain
@@ -256,6 +283,13 @@ Resources:
                 Rules:
                   - Name: prefix
                     Value: redacoes/
+          - Event: s3:ObjectCreated:*
+            Topic: !Ref TopicoEventos
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: pedidos/
 
   FilaFalhas:
     Type: AWS::SQS::Queue
@@ -315,7 +349,32 @@ Resources:
       SSESpecification:
         SSEEnabled: true
 
+  Interacoes:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Guarda as orientações de cada pedido da produção.
+        must: Preservar tabela e chaves; gravar orientações somente de modo condicional.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: id_producao, AttributeType: S}
+        - {AttributeName: id_interacao, AttributeType: S}
+      KeySchema:
+        - {AttributeName: id_producao, KeyType: HASH}
+        - {AttributeName: id_interacao, KeyType: RANGE}
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
   Ingestao:
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Recebe ações autenticadas de escrita, turma e atividade.
+        must: Manter acesso S3 limitado aos prefixos de escrita e autenticação no API Gateway.
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: lambdas/
@@ -334,7 +393,13 @@ Resources:
               Resource: !Ref DatabaseUserArn
             - Effect: Allow
               Action: s3:PutObject
-              Resource: !Sub '${BucketRedacoes.Arn}/redacoes/*'
+              Resource:
+                - !Sub '${BucketRedacoes.Arn}/redacoes/*'
+                - !Sub '${BucketRedacoes.Arn}/producoes/*'
+                - !Sub '${BucketRedacoes.Arn}/pedidos/*'
+            - Effect: Allow
+              Action: s3:GetObjectVersion
+              Resource: !Sub '${BucketRedacoes.Arn}/producoes/*'
       Events:
         Submissao:
           Type: Api
@@ -345,7 +410,41 @@ Resources:
             Auth:
               Authorizer: Cognito
 
+        ListarPerfilTermo:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /eu/termo, Method: post, Auth: {Authorizer: Cognito}}
+        CriarTurma:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: post, Auth: {Authorizer: Cognito}}
+        Matricular:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: post, Auth: {Authorizer: Cognito}}
+        CriarAtividade:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: post, Auth: {Authorizer: Cognito}}
+        IniciarProducao:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/producoes', Method: post, Auth: {Authorizer: Cognito}}
+        SalvarVersao:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: post, Auth: {Authorizer: Cognito}}
+        MudarEtapa:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/etapa', Method: post, Auth: {Authorizer: Cognito}}
+        RegistrarColagem:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: post, Auth: {Authorizer: Cognito}}
+        PedirApoio:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: post, Auth: {Authorizer: Cognito}}
+        SubmeterProducao:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/submissao', Method: post, Auth: {Authorizer: Cognito}}
   Consulta:
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lê produções, versões, apoios e indicadores com autorização por proprietário.
+        must: Manter leitura S3 e DynamoDB somente nos recursos de conteúdo.
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: lambdas/
@@ -356,6 +455,8 @@ Resources:
       Environment:
         Variables:
           TABELA_SUGESTOES: !Ref Sugestoes
+          TABELA_INTERACOES: !Ref Interacoes
+          BUCKET_REDACOES: !Ref BucketRedacoes
       Policies:
         - AWSLambdaVPCAccessExecutionRole
         - Statement:
@@ -364,7 +465,12 @@ Resources:
               Resource: !Ref DatabaseUserArn
             - Effect: Allow
               Action: dynamodb:GetItem
-              Resource: !GetAtt Sugestoes.Arn
+              Resource:
+                - !GetAtt Sugestoes.Arn
+                - !GetAtt Interacoes.Arn
+            - Effect: Allow
+              Action: s3:GetObjectVersion
+              Resource: !Sub '${BucketRedacoes.Arn}/producoes/*'
       Events:
         Consulta:
           Type: Api
@@ -375,6 +481,45 @@ Resources:
             Auth:
               Authorizer: Cognito
 
+        Perfil:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /eu, Method: get, Auth: {Authorizer: Cognito}}
+        ListarTurmas:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /turmas, Method: get, Auth: {Authorizer: Cognito}}
+        ListarEstudantes:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/turmas/{id}/estudantes', Method: get, Auth: {Authorizer: Cognito}}
+        ListarAtividades:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: /atividades, Method: get, Auth: {Authorizer: Cognito}}
+        ConsultarAtividade:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}', Method: get, Auth: {Authorizer: Cognito}}
+        Acompanhamento:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/atividades/{id}/acompanhamento', Method: get, Auth: {Authorizer: Cognito}}
+        ListarVersoes:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes', Method: get, Auth: {Authorizer: Cognito}}
+        ConsultarVersao:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/versoes/{numero}', Method: get, Auth: {Authorizer: Cognito}}
+        CompararVersoes:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/comparacao', Method: get, Auth: {Authorizer: Cognito}}
+        ListarColagens:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/colagens', Method: get, Auth: {Authorizer: Cognito}}
+        ListarApoios:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios', Method: get, Auth: {Authorizer: Cognito}}
+        ConsultarApoio:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/apoios/{id_interacao}', Method: get, Auth: {Authorizer: Cognito}}
+        Indicadores:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiRest, Path: '/producoes/{id}/indicadores', Method: get, Auth: {Authorizer: Cognito}}
   Conexao:
     Type: AWS::Serverless::Function
     Properties:
@@ -401,6 +546,10 @@ Resources:
           COGNITO_CLIENT_ID: !Ref ClienteIdentidade
 
   Processador:
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Converte eventos S3 em orientações de catálogo para a versão exata.
+        must: Manter leitura versionada e gravação condicional de resultados.
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: lambdas/
@@ -413,6 +562,7 @@ Resources:
         Variables:
           BUCKET_REDACOES: !Ref BucketRedacoes
           TABELA_SUGESTOES: !Ref Sugestoes
+          TABELA_INTERACOES: !Ref Interacoes
           BEDROCK_MODEL_ID: !Ref BedrockModelArn
           WEBSOCKET_ENDPOINT: !Sub 'https://${ApiWebSocket}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1'
       Policies:
@@ -423,10 +573,15 @@ Resources:
               Resource: !Ref DatabaseUserArn
             - Effect: Allow
               Action: s3:GetObjectVersion
-              Resource: !Sub '${BucketRedacoes.Arn}/redacoes/*'
+              Resource:
+                - !Sub '${BucketRedacoes.Arn}/redacoes/*'
+                - !Sub '${BucketRedacoes.Arn}/producoes/*'
+                - !Sub '${BucketRedacoes.Arn}/pedidos/*'
             - Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:PutItem]
-              Resource: !GetAtt Sugestoes.Arn
+              Resource:
+                - !GetAtt Sugestoes.Arn
+                - !GetAtt Interacoes.Arn
             - Effect: Allow
               Action: bedrock:InvokeModel
               Resource: !Ref BedrockModelArn
@@ -503,6 +658,8 @@ Outputs:
     Value: !Ref FilaFalhas
   TabelaSugestoes:
     Value: !Ref Sugestoes
+  TabelaInteracoes:
+    Value: !Ref Interacoes
   CognitoUserPoolId:
     Value: !Ref Identidade
   CognitoClientId:

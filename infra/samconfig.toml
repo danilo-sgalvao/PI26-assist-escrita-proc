@@ -1,0 +1,26 @@
+# Ambientes da aplicação (T104, #110). Uso: bash infra/scripts/implantar.sh <dev|hml>
+# Sem seção [default] de propósito: sem --config-env, o sam deploy não escolhe ambiente nenhum.
+# Os parâmetros (banco, rede e modelo) não ficam aqui: o script lê as saídas da stack entrelinhas-base.
+version = 0.1
+
+# Desenvolvimento: testes da equipe, implantado à mão
+[dev.deploy.parameters]
+stack_name = "entrelinhas-dev"
+region = "us-east-2"
+resolve_s3 = true
+s3_prefix = "entrelinhas-dev"
+capabilities = ["CAPABILITY_IAM", "CAPABILITY_AUTO_EXPAND"]
+fail_on_empty_changeset = false
+confirm_changeset = false
+tags = "projeto=entrelinhas ambiente=dev"
+
+# Homologação: demonstração e aceitação
+[hml.deploy.parameters]
+stack_name = "entrelinhas-hml"
+region = "us-east-2"
+resolve_s3 = true
+s3_prefix = "entrelinhas-hml"
+capabilities = ["CAPABILITY_IAM", "CAPABILITY_AUTO_EXPAND"]
+fail_on_empty_changeset = false
+confirm_changeset = false
+tags = "projeto=entrelinhas ambiente=hml"

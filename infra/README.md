@@ -1,5 +1,7 @@
 # Arquitetura assíncrona AWS SAM
 
+> O fluxo de escrita processual está descrito em `../docs/manutencao/processo-escrita-completo.md`. As seções abaixo registram a versão inicial e os procedimentos de infraestrutura ainda válidos. A nova migração `002_escrita_processual.sql` deve ser aplicada antes do deploy deste incremento.
+
 Versão: 0.4 · Data: 29/11/2026 · Autor: equipe com apoio de IA · Revisor: pendente · Estado: implementação para avaliação
 
 O template provisiona Cognito, REST API, WebSocket, S3 privado e versionado, CloudFront, SNS, SQS e DLQ, DynamoDB e cinco Lambdas Python. O PostgreSQL, sua rede e o modelo Bedrock são **pré-requisitos externos**; não são criados pela stack. O acesso direto ao PostgreSQL em Python foi autorizado pelo usuário e diverge da exigência Java dos documentos anteriores: a equipe deve registrar a decisão.
@@ -81,6 +83,8 @@ Para remover tudo:
 
 O que já foi implantado e testado na conta do projeto, com os resultados, está no [registro de implantação](registro-implantacao.md).
 
+O caminho padrão é o `implantar.sh`, por ambiente (seção [Ambientes](#ambientes)). O `sam deploy --guided` abaixo cria uma stack fora dos ambientes e fica para depuração ou conta nova.
+
 ```powershell
 python -m unittest discover -s infra/tests -v
 sam validate --lint --template-file infra/template.yaml --region <regiao>
@@ -91,6 +95,30 @@ sam deploy --guided
 Informe no deploy `DatabaseHost`, `DatabaseName`, `DatabaseUser`, `DatabaseUserArn`, `PrivateSubnets`, `LambdaSecurityGroups` e `BedrockModelArn`. Use nome de stack curto em minúsculas: ele integra o nome global do bucket. O deploy cria recursos cobrados. As saídas apresentam URLs, pool e cliente Cognito e nomes dos recursos. Publique a SPA no bucket de frontend; CloudFront usa Origin Access Control. Route 53 e domínio próprio não estão configurados.
 
 **Modelo:** na demonstração de 27/11/2026, o `amazon.nova-lite-v1:0` não teve bom desempenho na orientação por trecho. O `mistral.mistral-large-3-675b-instruct` se saiu melhor. Os dois têm chamada direta (*on-demand*) em us-east-2, e o ARN vai em `BedrockModelArn`, por exemplo `arn:aws:bedrock:us-east-2::foundation-model/mistral.mistral-large-3-675b-instruct`. A escolha ainda precisa entrar no ADR-006 e passar pela avaliação da T94.
+
+### Ambientes
+
+O `infra/samconfig.toml` define dois ambientes, cada um com a própria stack: `entrelinhas-dev` e `entrelinhas-hml`. Cada ambiente usa o próprio banco (`entrelinhas_dev` e `entrelinhas_hml`) na instância da `entrelinhas-base`.
+
+1. **Banco do ambiente**, uma vez por ambiente e de novo a cada migração nova, no CloudShell em VPC (seção anterior). O script cria o banco se ainda não existir, aplica as migrações e configura o usuário da aplicação:
+
+   ```bash
+   bash infra/scripts/preparar-banco.sh entrelinhas-base entrelinhas_dev
+   ```
+
+2. **Aplicação**, com Docker, SAM CLI e AWS CLI autenticada. Roda no Git Bash do Windows, no WSL e no Linux. No Windows, o script acha sozinho o `sam.cmd` e o `py` e trata o `\r\n` da AWS CLI:
+
+   ```bash
+   AWS_PROFILE=<perfil> bash infra/scripts/implantar.sh dev
+   ```
+
+O `implantar.sh` lê as saídas da `entrelinhas-base`, gera o change set e recusa a execução se algum bucket, tabela, pool do Cognito, banco, fila ou grupo de log for substituído ou removido. Só depois disso ele aplica o change set. Um change set recusado fica pendente na stack. Depois de revisá-lo, execute-o ou apague-o com `aws cloudformation delete-change-set --change-set-name <ARN>`.
+
+- **O que é de cada ambiente:** Cognito, buckets, filas, tabela, APIs, CloudFront e o banco. Os nomes usam o da stack e não colidem.
+- **O que é compartilhado:** a rede e a **instância** RDS da `entrelinhas-base`. Um banco por ambiente não custa nada a mais. Com ele, o mesmo e-mail em dois pools do Cognito não colide em `usuarios.email` (`UNIQUE`), a matrícula por e-mail não liga a turma de um ambiente ao estudante do outro, e uma migração em `dev` não muda o esquema de `hml`.
+- **Usuários:** crie-os no pool de cada ambiente. Professores vão para o grupo `professores`, e estudantes para o grupo `estudantes`. Quem não está em grupo nenhum é tratado como estudante.
+- **Produção:** a POC não tem. O piloto fica para depois da entrega (B11).
+- **Stacks antigas:** `entrelinhas` e `entrelinhas-f3` (demonstração de 27/11) não são tocadas. Decidir com a equipe quando apagá-las.
 
 ### Atualizar uma stack que já existe
 
