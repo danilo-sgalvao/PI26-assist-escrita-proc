@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -41,11 +42,20 @@ class EscritaIntegrada(unittest.TestCase):
             def get_object(self, Bucket, Key, VersionId):
                 return {"Body": io.BytesIO(suite.objects[(Key, VersionId)])}
 
+        def como_dynamodb(valor):
+            # O DynamoDB real devolve todo número como Decimal (DEF-004).
+            if isinstance(valor, dict):
+                return {k: como_dynamodb(v) for k, v in valor.items()}
+            if isinstance(valor, list):
+                return [como_dynamodb(v) for v in valor]
+            return Decimal(valor) if isinstance(valor, int) and not isinstance(valor, bool) else valor
+
         class Table:
             def put_item(self, Item, **kwargs):
                 suite.items[(Item["id_producao"], Item["id_interacao"])] = Item
             def get_item(self, Key, **kwargs):
-                return {"Item": suite.items.get((Key["id_producao"], Key["id_interacao"]))}
+                item = suite.items.get((Key["id_producao"], Key["id_interacao"]))
+                return {"Item": como_dynamodb(item) if item else None}
 
         class Dynamo:
             def Table(self, name):
@@ -64,7 +74,8 @@ class EscritaIntegrada(unittest.TestCase):
             patch.object(escrita.boto3, "resource", return_value=self.dynamo),
             patch.object(processador, "banco", lambda: psycopg.connect(self.dsn)),
             patch.object(processador.boto3, "client", side_effect=lambda service, **kwargs: {"s3": self.s3, "apigatewaymanagementapi": self.gateway}[service]),
-            patch.object(processador, "analisar", return_value=[{"codigo": "REVISAO_GERAL", "tipo": "PERGUNTA", "texto": "Revise seu texto."}]),
+            patch.object(processador, "analisar", return_value=[{"codigo": "REVISAO_GERAL", "tipo": "PERGUNTA",
+                                                                 "texto": "Revise seu texto.", "inicio": 0, "fim": 16}]),
             patch.dict(os.environ, {"BUCKET_REDACOES": "bucket", "TABELA_INTERACOES": "interacoes", "WEBSOCKET_ENDPOINT": "https://example.com"}),
         ]
         for item in self.patches:
@@ -157,6 +168,10 @@ class EscritaIntegrada(unittest.TestCase):
                                    params={"id": pid, "id_interacao": iid})
         self.assertEqual(status, 200, result)
         self.assertEqual(result["orientacoes"][0]["texto"], "Revise seu texto.")
+        self.assertEqual((result["orientacoes"][0]["inicio"], result["orientacoes"][0]["fim"]), (0, 16))
+        status, lista = self.call("GET", "/producoes/{id}/apoios", student, params={"id": pid})
+        self.assertEqual(status, 200, lista)
+        self.assertEqual(lista[0]["status"], "CONCLUIDA")
         self.assertEqual(self.call("GET", "/producoes/{id}/comparacao", student, params={"id": pid})[0], 200)
         status, indicators = self.call("GET", "/producoes/{id}/indicadores", student, params={"id": pid})
         self.assertEqual(status, 200)

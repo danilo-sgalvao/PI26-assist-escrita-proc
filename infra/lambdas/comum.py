@@ -1,6 +1,7 @@
 """Configuração e acesso PostgreSQL autenticado por IAM."""
 import json
 import os
+from decimal import Decimal
 
 import boto3
 import psycopg
@@ -18,6 +19,13 @@ def banco():
                            sslrootcert=os.environ["DB_CA_PATH"], connect_timeout=timeout)
 
 
+def _json_padrao(valor):
+    """O DynamoDB devolve todo número como Decimal, que o json não serializa (DEF-004)."""
+    if isinstance(valor, Decimal):
+        return int(valor) if valor == valor.to_integral_value() else float(valor)
+    raise TypeError(f"Tipo não serializável: {type(valor).__name__}")
+
+
 def resposta(status, data):
     headers = {"Content-Type": "application/json"}
     origin = os.environ.get("FRONTEND_ORIGIN")
@@ -26,4 +34,4 @@ def resposta(status, data):
                         "Access-Control-Allow-Headers": "Content-Type,Authorization",
                         "Access-Control-Allow-Methods": "GET,POST,OPTIONS"})
     return {"statusCode": status, "headers": headers,
-            "body": json.dumps(data, ensure_ascii=False)}
+            "body": json.dumps(data, ensure_ascii=False, default=_json_padrao)}
