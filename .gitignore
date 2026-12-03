@@ -11,3 +11,6 @@ infra/.coverage
 infra/coverage.xml
 infra/htmlcov/
 frontend/coverage/
+
+# Alvos do Prometheus gerados por monitoring/configurar-alvos.sh (URLs da conta)
+monitoring/alvos/*.json

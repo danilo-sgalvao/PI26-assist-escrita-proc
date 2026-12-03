@@ -5,3 +5,10 @@ modules:
     http:
       valid_status_codes: [200]
       method: GET
+  # Rota protegida chamada sem token: só 401 conta como sucesso.
+  http_401:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [401]
+      method: GET
