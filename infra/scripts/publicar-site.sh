@@ -6,10 +6,15 @@ PILHA="${1:?uso: publicar-site.sh <stack>}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 export AWS_DEFAULT_REGION=us-east-2 AWS_REGION=us-east-2
 
+# A AWS CLI do Windows termina as linhas com \r\n, e o $(...) só tira o \n: sem o tr, o \r iria para o bundle.
+aws_texto() {
+  aws "$@" --output text | tr -d '\r'
+}
+
 saida() {
   local valor
-  valor="$(aws cloudformation describe-stacks --stack-name "$PILHA" \
-    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text)"
+  valor="$(aws_texto cloudformation describe-stacks --stack-name "$PILHA" \
+    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue")"
   if [ -z "$valor" ] || [ "$valor" = None ]; then
     echo "A stack $PILHA não tem a saída $1" >&2
     return 1
@@ -23,8 +28,8 @@ VITE_WEBSOCKET_URL="$(saida UrlWebSocket)"
 VITE_COGNITO_CLIENT_ID="$(saida CognitoClientId)"
 VITE_COGNITO_REGION=us-east-2
 export VITE_API_URL VITE_WEBSOCKET_URL VITE_COGNITO_CLIENT_ID VITE_COGNITO_REGION
-DISTRIBUICAO="$(aws cloudformation describe-stack-resource --stack-name "$PILHA" --logical-resource-id DistribuicaoFrontend \
-  --query StackResourceDetail.PhysicalResourceId --output text)"
+DISTRIBUICAO="$(aws_texto cloudformation describe-stack-resource --stack-name "$PILHA" --logical-resource-id DistribuicaoFrontend \
+  --query StackResourceDetail.PhysicalResourceId)"
 
 cd "$RAIZ/frontend"
 npm ci
