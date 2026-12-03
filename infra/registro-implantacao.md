@@ -1,6 +1,6 @@
 # Registro de implantação na AWS
 
-Versão: 0.3 · Data: 29/11/2026 · Autor: Danilo Galvão, com apoio de IA · Revisor: pendente · Estado: demonstração de 27/11 feita, com teste ponta a ponta parcial; recursos desligados sem apagar
+Versão: 0.4 · Data: 03/12/2026 · Autor: Danilo Galvão, com apoio de IA · Revisor: pendente · Estado: ambientes `dev` e `hml` no ar para a entrega; `v2.0.0` implantada pela pipeline; NAT e banco ligados
 
 Este arquivo registra cada implantação e cada teste feitos na conta AWS do projeto: o que foi feito, como, com que resultado e com que evidência. O passo a passo para repetir está no [README](README.md). Cada nova sessão entra como uma seção nova no fim, e as anteriores não são alteradas.
 
@@ -10,6 +10,8 @@ O repositório é público. Por isso, este registro não traz o número da conta
 aws cloudformation describe-stacks --stack-name entrelinhas-base --query "Stacks[0].Outputs"
 aws cloudformation describe-stacks --stack-name entrelinhas --query "Stacks[0].Outputs"
 aws cloudformation describe-stacks --stack-name entrelinhas-f3 --query "Stacks[0].Outputs"
+aws cloudformation describe-stacks --stack-name entrelinhas-dev --query "Stacks[0].Outputs"
+aws cloudformation describe-stacks --stack-name entrelinhas-hml --query "Stacks[0].Outputs"
 ```
 
 ## 26/11/2026: primeiro deploy
@@ -364,3 +366,128 @@ A reconstrução desta seção, em 29/11, foi feita com Claude Code (Claude Opus
 ### Uso de IA
 
 O inventário, o desligamento e este registro foram feitos com Claude Code (Claude Opus 5.5) a pedido de Danilo Galvão, que aprovou o desligamento. A revisão é da equipe.
+
+## 02/12/2026: ambiente `dev` e preparação da entrega contínua
+
+**Como esta seção foi feita:** a sessão não foi registrada no dia. Esta seção foi reconstruída em 03/12 a partir de três fontes:
+- os eventos das stacks e do banco;
+- as anotações da sessão;
+- o estado do banco `entrelinhas_hml`, conferido em 03/12.
+
+Os horários são de Brasília.
+
+**Objetivo:** pôr no ar a escrita processual completa (PR #149, migrações `001` a `003`) para a entrega de 03/12 e preparar o deploy por tag (PR #145).
+
+### Resumo
+
+| Horário | Etapa | Resultado |
+|---|---|---|
+| 21h45 | NAT ligado na `entrelinhas-base` (change set só com `NatLigado=sim`) e banco religado | Stack em `UPDATE_COMPLETE` às 21h47; o banco voltou no mesmo minuto |
+| — | Bancos `entrelinhas_dev` e `entrelinhas_hml` preparados pelo `preparar-banco.sh` no CloudShell em VPC (um banco por ambiente, #152) | Feito. Em 03/12, o `entrelinhas_hml` já tinha todas as tabelas. O horário não ficou registrado |
+| 22h03 | Stack `entrelinhas-dev` criada pelo `implantar.sh dev`, com o Mistral Large 3 | `CREATE_COMPLETE`. A conferência do change set apontou 65 mudanças, nenhuma em recurso de dados com risco |
+| 22h26 e 22h40 | `entrelinhas-dev` atualizada | `UPDATE_COMPLETE` nas duas. Elas vieram logo depois dos merges do #158 (DEF-004) e do #159, mas o código implantado não foi comparado com os commits |
+| 22h41 | Stack `entrelinhas-entrega` criada (provedor OIDC e papéis do GitHub, T105) e tag `v2.0.0` enviada | `CREATE_COMPLETE`. O deploy da tag ficou esperando a aprovação do ambiente `hml` |
+
+Também foram feitos, sem horário registrado:
+- a publicação do site da `entrelinhas-dev`;
+- a criação de dois usuários sintéticos `@example.com`, um no grupo `professores` e outro no grupo `estudantes`;
+- os alvos do monitoramento (PR #155), gerados para a `entrelinhas-dev` às 00h41 de 03/12.
+
+### Resultados
+
+**Teste ponta a ponta pela API na `entrelinhas-dev`:**
+- **O roteiro:** fica fora do repositório e usa os dois usuários sintéticos. Cobre:
+  - login;
+  - turma, matrícula e atividade;
+  - recusa antes do termo e aceite do termo;
+  - etapas e versões;
+  - pedido de apoio respondido pelo Bedrock;
+  - recusa do pedido de escrita;
+  - indicadores e acompanhamento do professor;
+  - as respostas 401, 403 e 400 nos casos esperados.
+- **Resultado:** 23 de 24 verificações em cada rodada. A única falha é do próprio roteiro: o termo já tinha sido aceito numa rodada anterior.
+- **Tempo do pedido de apoio:** cerca de 8 s.
+- **DEF-003:** as rotas sem token responderam 401, o que confirma a correção na AWS.
+
+**O que não foi conferido:** o aviso pelo WebSocket no navegador.
+
+### Uso de IA
+
+O deploy, o teste e esta reconstrução foram feitos com Claude Code (Claude Opus 5.5) a pedido de Danilo Galvão. A revisão é da equipe.
+
+## 03/12/2026: primeiro deploy pela pipeline (`hml`)
+
+Os horários são de Brasília.
+
+**Objetivo:** implantar a tag `v2.0.0` (commit `11020b0`) no ambiente `hml` pelo GitHub Actions (`deploy.yml`, PR #145), com aprovação manual, OIDC e smoke test.
+
+### Antes do deploy
+
+- **Inventário:**
+  - NAT e banco ligados desde 02/12;
+  - `entrelinhas-dev` no ar, com `GET /saude` em 200 e o site respondendo;
+  - `entrelinhas-entrega` criada;
+  - o deploy da `v2.0.0` esperando aprovação havia cerca de 15 h.
+- **Banco de `hml`:**
+  - o `preparar-banco.sh entrelinhas-base entrelinhas_hml` rodou no CloudShell em VPC, com o repositório clonado na própria tag `v2.0.0`;
+  - o banco já existia, e as migrações `001` a `003` não tinham nada a criar;
+  - as permissões conferem com a RN04: as versões não podem ser apagadas, e o `DELETE` vale só em `conexoes`.
+
+### Resumo
+
+| Tentativa | Horário | Resultado | Causa e correção |
+|---|---|---|---|
+| 1 | 13h43 | Falhou no passo de credenciais: `Not authorized to perform sts:AssumeRoleWithWebIdentity`. Nada foi criado na AWS | O repositório usa o **sujeito imutável** do OIDC do GitHub. O `sub` do token é `repo:dono@id/repo@id:environment:hml`, e a política esperava `repo:dono/repo:environment:hml`. **Correção:** parâmetro `PrefixoSujeito` (PR #162), aplicado à `entrelinhas-entrega` às 13h50 por um change set revisado, que só mudou a política de confiança |
+| 2 | cerca de 13h50 | Credenciais OK. A criação da `entrelinhas-hml` falhou às 13h53 no `ProcessadorRole`, e o rollback terminou em `ROLLBACK_FAILED` às 13h56 | O `PapelExecucao` não podia anexar a `AWSLambdaSQSQueueExecutionRole`, que o SAM põe no papel do processador por causa do evento SQS. No rollback, o `Deny` de `cognito-idp:DeleteUserPool` (RN04) impediu apagar o Cognito. **Correção:** política incluída na lista (PR #163), aplicada à `entrelinhas-entrega` às 14h01 |
+| 3 | 14h07 | **Sucesso.** `entrelinhas-hml` em `CREATE_COMPLETE` às 14h11, com 65 recursos. Site publicado e smoke test aprovado | — |
+
+**Limpeza entre a tentativa 2 e a 3,** feita por um administrador:
+1. **Conferência:** tudo o que sobrou estava vazio. O Cognito tinha 0 usuários, os 2 buckets 0 objetos e as 2 tabelas 0 itens.
+2. **Cognito:** apagado à mão.
+3. **Stack:** a primeira exclusão terminou em `DELETE_FAILED`, porque o CloudFormation tenta apagar o Cognito mesmo já removido, e o `Deny` barra a chamada antes. A segunda, com `--retain-resources Identidade`, funcionou.
+4. **Buckets e tabelas:** os que o `Retain` tinha deixado para trás foram apagados. O bucket das redações tem nome fixo e faria a nova criação falhar.
+
+### Resultados
+
+**Smoke test (`infra/scripts/teste_fumaca.py`), 7 de 7 verificações OK:**
+- `GET /saude` responde 200;
+- `POST` sem token é recusado;
+- `POST` do aluno devolve 202 com o id;
+- `GET` sem token é recusado;
+- `GET` de outro aluno devolve 404;
+- a revisão traz de 1 a 3 orientações;
+- `GET` de outro aluno continua em 404 com o resultado pronto.
+
+O site de `hml` respondeu 200 na página inicial e na `/termo-de-ciencia`.
+
+**Evidência:** a execução do workflow guarda as três tentativas, com a aprovação do ambiente `hml`.
+
+**O que não foi conferido:** o aviso pelo WebSocket e o uso do site no navegador. O Cognito de `hml` não tem usuários, porque o smoke test apaga os dele no fim.
+
+### Problemas e observações
+
+- **O `Deny` que protege os dados também trava o rollback.** Qualquer falha na **criação** de uma stack de aplicação pelo papel de execução termina em `ROLLBACK_FAILED` e exige a limpeza à mão descrita acima. O passo a passo está em `docs/operacao/deploy-continuo.md`, seção 5.
+- **A lista de políticas gerenciadas do papel de execução precisa acompanhar o template.** O SAM acrescenta algumas sozinho. Hoje são três: a de execução básica, a de VPC e a de fila SQS.
+- **Os PRs #162 e #163 foram integrados sem revisor,** com a CI verde, a pedido de Danilo, por causa do prazo da entrega.
+
+### Situação ao fim
+
+- **Stacks:**
+  - `entrelinhas-base`, com NAT e banco **ligados**;
+  - `entrelinhas-dev` e `entrelinhas-hml`, no ar;
+  - `entrelinhas-entrega`;
+  - `entrelinhas` e `entrelinhas-f3`, as antigas, da demonstração de 27/11;
+  - `aws-sam-cli-managed-default`.
+- **Custo parado:** cerca de US$ 1,6 por dia, estimativa de 29/11, quase todo do NAT. A `entrelinhas-hml` só cobra pelo uso.
+
+### Pendências
+
+1. Desligar o NAT e parar o banco depois da apresentação de 07/12, se nenhum ambiente estiver em uso.
+2. Conferir o aviso pelo WebSocket no navegador.
+3. Decidir o destino das stacks `entrelinhas` e `entrelinhas-f3`.
+4. Revisar os PRs #162 e #163.
+5. Se `hml` for usado na demonstração, criar nele os usuários de teste.
+
+### Uso de IA
+
+O diagnóstico, as correções, os change sets, a limpeza e este registro foram feitos com Claude Code (Claude Opus 5.5) a pedido de Danilo Galvão. Ele aprovou cada mudança na conta e o deploy no ambiente `hml`. A revisão é da equipe.
