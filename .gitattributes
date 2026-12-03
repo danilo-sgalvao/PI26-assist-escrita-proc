@@ -1,1 +1,3 @@
 conhecimento/gerado/** text eol=lf
+# Scripts de shell rodam no Linux, no WSL e em containers, onde o CR do fim de linha do Windows quebra o bash.
+*.sh text eol=lf

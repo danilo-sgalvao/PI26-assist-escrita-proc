@@ -13,6 +13,9 @@ TIPOS_COM_DADOS = {
     "AWS::Cognito::UserPoolClient",
     "AWS::RDS::DBInstance",
     "AWS::RDS::DBCluster",
+    # A DLQ guarda as mensagens que o runbook manda reprocessar; os grupos de log são evidência de operação.
+    "AWS::SQS::Queue",
+    "AWS::Logs::LogGroup",
 }
 
 

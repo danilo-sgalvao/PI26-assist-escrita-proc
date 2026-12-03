@@ -83,6 +83,8 @@ Para remover tudo:
 
 O que já foi implantado e testado na conta do projeto, com os resultados, está no [registro de implantação](registro-implantacao.md).
 
+O caminho padrão é o `implantar.sh`, por ambiente (seção [Ambientes](#ambientes)). O `sam deploy --guided` abaixo cria uma stack fora dos ambientes e fica para depuração ou conta nova.
+
 ```powershell
 python -m unittest discover -s infra/tests -v
 sam validate --lint --template-file infra/template.yaml --region <regiao>
@@ -96,16 +98,25 @@ Informe no deploy `DatabaseHost`, `DatabaseName`, `DatabaseUser`, `DatabaseUserA
 
 ### Ambientes
 
-O `infra/samconfig.toml` define dois ambientes, cada um com a própria stack: `entrelinhas-dev` e `entrelinhas-hml`. Para implantar (Git Bash, WSL ou CloudShell, com Docker, SAM CLI e AWS CLI autenticada):
+O `infra/samconfig.toml` define dois ambientes, cada um com a própria stack: `entrelinhas-dev` e `entrelinhas-hml`. Cada ambiente usa o próprio banco (`entrelinhas_dev` e `entrelinhas_hml`) na instância da `entrelinhas-base`.
 
-```bash
-bash infra/scripts/implantar.sh dev
-```
+1. **Banco do ambiente**, uma vez por ambiente e de novo a cada migração nova, no CloudShell em VPC (seção anterior). O script cria o banco se ainda não existir, aplica as migrações e configura o usuário da aplicação:
 
-O script lê as saídas da `entrelinhas-base`, gera o change set, recusa a execução se algum bucket, tabela, pool do Cognito ou banco for substituído ou removido e só então aplica.
+   ```bash
+   bash infra/scripts/preparar-banco.sh entrelinhas-base entrelinhas_dev
+   ```
 
-- **O que é de cada ambiente:** Cognito, buckets, filas, tabela, APIs e CloudFront. Os nomes usam o da stack e não colidem.
-- **O que é compartilhado:** a rede e o **banco** da `entrelinhas-base`. As linhas não se misturam entre os alunos, porque o `sub` de cada pool é diferente, mas uma migração afeta os dois ambientes. Bancos separados dobrariam o custo do RDS.
+2. **Aplicação**, com Docker, SAM CLI e AWS CLI autenticada. Roda no Git Bash do Windows, no WSL e no Linux. No Windows, o script acha sozinho o `sam.cmd` e o `py` e trata o `\r\n` da AWS CLI:
+
+   ```bash
+   AWS_PROFILE=<perfil> bash infra/scripts/implantar.sh dev
+   ```
+
+O `implantar.sh` lê as saídas da `entrelinhas-base`, gera o change set e recusa a execução se algum bucket, tabela, pool do Cognito, banco, fila ou grupo de log for substituído ou removido. Só depois disso ele aplica o change set. Um change set recusado fica pendente na stack. Depois de revisá-lo, execute-o ou apague-o com `aws cloudformation delete-change-set --change-set-name <ARN>`.
+
+- **O que é de cada ambiente:** Cognito, buckets, filas, tabela, APIs, CloudFront e o banco. Os nomes usam o da stack e não colidem.
+- **O que é compartilhado:** a rede e a **instância** RDS da `entrelinhas-base`. Um banco por ambiente não custa nada a mais. Com ele, o mesmo e-mail em dois pools do Cognito não colide em `usuarios.email` (`UNIQUE`), a matrícula por e-mail não liga a turma de um ambiente ao estudante do outro, e uma migração em `dev` não muda o esquema de `hml`.
+- **Usuários:** crie-os no pool de cada ambiente. Professores vão para o grupo `professores`, e estudantes para o grupo `estudantes`. Quem não está em grupo nenhum é tratado como estudante.
 - **Produção:** a POC não tem. O piloto fica para depois da entrega (B11).
 - **Stacks antigas:** `entrelinhas` e `entrelinhas-f3` (demonstração de 27/11) não são tocadas. Decidir com a equipe quando apagá-las.
 
