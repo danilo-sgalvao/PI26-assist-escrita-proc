@@ -71,7 +71,7 @@ O [monitoramento](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/tre
 
 ## Limites desta revisão
 
-O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas, mas recusou a criação do PR com HTTP 403 (`Resource not accessible by integration`). A branch está publicada e a descrição do PR foi preparada para abertura pelo grupo. O dashboard foi confirmado pela API do Grafana local, mas não foi capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana e composição final do PDF: pendentes.
+O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas, mas recusou a criação do PR com HTTP 403 (`Resource not accessible by integration`). A branch está publicada e a descrição do PR foi preparada para abertura pelo grupo. O dashboard foi confirmado pela API do Grafana local, mas não foi capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana do PDF e decisão sobre a versão a entregar: pendentes.
 
 ## Acesso e smoke test em dev
 
