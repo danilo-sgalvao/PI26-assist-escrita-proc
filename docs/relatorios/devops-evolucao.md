@@ -1,6 +1,6 @@
 # Relatório final — Implantação e Entrega de Software
 
-Versão para conferência do grupo · 07/12/2026 · Redação: Codex com base no código e nos registros da equipe · Revisão do Grupo 8: pendente. Projeto: **Assistente de Escrita Processual — Grupo 8**. Este relatório usa o histórico Git disponível localmente até `origin/main` em `c5ce0b6` e os registros versionados da equipe. Links do GitHub podem exigir acesso ao repositório. As evidências que dependem da interface do GitHub ou de serviços em execução estão identificadas como pendentes de captura.
+Versão para conferência do grupo · 07/12/2026 · Redação: Codex com base no código e nos registros da equipe · Revisão do Grupo 8: pendente. Projeto: **Assistente de Escrita Processual — Grupo 8**. Este relatório usa o histórico Git disponível localmente até `origin/main` em `c5ce0b6` e os registros versionados da equipe. Links do GitHub podem exigir acesso ao repositório. As evidências confirmadas e as pendências remanescentes são identificadas nas seções correspondentes.
 
 Repositório: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc).
 
@@ -56,7 +56,15 @@ A tag anotada [`v2.0.0`](https://github.com/danilo-sgalvao/PI26-assist-escrita-p
 
 O [monitoramento](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/tree/main/monitoring) contém Blackbox Exporter, Prometheus e dashboard Grafana provisionado. A sonda `GET /saude` coleta `probe_success` (**erros/disponibilidade**) e `probe_duration_seconds` (**latência**) a cada 30 segundos. A sonda sem token em `GET /eu` espera HTTP 401 e acompanha uma falha de autorização já corrigida. O painel mostra disponibilidade média de cinco minutos, latência média, fases da requisição e histórico das sondas. Essas escolhas correspondem aos Golden Signals de erros e latência: falhas de entrada impedem salvar o texto, e demora degrada salvamento e pedidos de apoio.
 
-`/saude` é um mock do API Gateway, então não mede a saúde do banco, das Lambdas ou do Bedrock. O registro de implantação informa que os alvos foram gerados para `entrelinhas-dev` em 03/12. Em 07/12, uma cópia isolada da configuração da `main` foi executada contra a API pública de dev: os dois alvos ficaram `UP`, ambos apresentaram `probe_success=1`, a latência de `/saude` foi coletada e o Grafana listou o dashboard provisionado. Ver [evidência da coleta](evidencia-monitoramento-dev-2026-12-07.md). **Pendente:** anexar captura visual do dashboard com séries reais ao PDF. A coleta local é temporária.
+`/saude` é um mock do API Gateway, então não mede a saúde do banco, das Lambdas ou do Bedrock. O registro de implantação informa que os alvos foram gerados para `entrelinhas-dev` em 03/12. Em 07/12, uma cópia isolada da configuração da `main` foi executada contra a API pública de dev: os dois alvos ficaram `UP`, ambos apresentaram `probe_success=1`, a latência de `/saude` foi coletada e o Grafana listou o dashboard provisionado. Ver [evidência da coleta](evidencia-monitoramento-dev-2026-12-07.md). As capturas abaixo registram os alvos `UP` e o dashboard com séries reais em 07/12/2026. A coleta local é temporária.
+
+![Alvos de dev no Prometheus, ambos UP](evidencias/prometheus-targets-dev-2026-12-07.png)
+
+*Figura 1 — Prometheus: sondas de `/saude` e `/eu` com estado `UP`.*
+
+![Dashboard do Grafana com disponibilidade e latência de dev](evidencias/grafana-dashboard-dev-2026-12-07.png)
+
+*Figura 2 — Grafana: disponibilidade, latência, fases da requisição e resposta das sondas.*
 
 ## Checklist de evidências para anexar ao PDF
 
@@ -67,11 +75,11 @@ O [monitoramento](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/tre
 | 3 e 7 | Comparação reproduzida e JSONs do Ruff/radon por tag | Revisão da interpretação pelo grupo |
 | 4 e 6 | Workflows, registro do deploy, smoke test 7/7 e CI verde em push de branch | Abrir o PR e registrar a CI do evento `pull_request`; capturas, se exigidas no PDF |
 | 5 | PRs e registro da T87 | Capturas dos diffs e checks dos PRs |
-| 9 | Configuração, dashboard e evidência de coleta em dev com alvos `UP` | Captura visual do Grafana com dados reais |
+| 9 | Configuração, coleta em dev, captura dos alvos `UP` e dashboard com séries reais | Revisão da interpretação pelo grupo |
 
 ## Limites desta revisão
 
-O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas, mas recusou a criação do PR com HTTP 403 (`Resource not accessible by integration`). A branch está publicada e a descrição do PR foi preparada para abertura pelo grupo. O dashboard foi confirmado pela API do Grafana local, mas não foi capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana do PDF e decisão sobre a versão a entregar: pendentes.
+O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas, mas recusou a criação do PR com HTTP 403 (`Resource not accessible by integration`). A branch está publicada e a descrição do PR foi preparada para abertura pelo grupo. O dashboard foi confirmado pela API do Grafana local e capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana do PDF e decisão sobre a versão a entregar: pendentes.
 
 ## Acesso e smoke test em dev
 
