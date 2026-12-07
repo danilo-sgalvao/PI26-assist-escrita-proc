@@ -1,6 +1,6 @@
 # Relatório final — Implantação e Entrega de Software
 
-Versão para conferência do grupo · 07/12/2026. Projeto: **Assistente de Escrita Processual — Grupo 8**. Este relatório usa o histórico Git disponível localmente até `origin/main` em `c5ce0b6` e os registros versionados da equipe. Links do GitHub podem exigir acesso ao repositório. As evidências que dependem da interface do GitHub ou de serviços em execução estão identificadas como pendentes de captura.
+Versão para conferência do grupo · 07/12/2026 · Redação: Codex com base no código e nos registros da equipe · Revisão do Grupo 8: pendente. Projeto: **Assistente de Escrita Processual — Grupo 8**. Este relatório usa o histórico Git disponível localmente até `origin/main` em `c5ce0b6` e os registros versionados da equipe. Links do GitHub podem exigir acesso ao repositório. As evidências que dependem da interface do GitHub ou de serviços em execução estão identificadas como pendentes de captura.
 
 Repositório: [danilo-sgalvao/PI26-assist-escrita-proc](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc).
 
@@ -77,4 +77,8 @@ O acesso da professora foi confirmado pelo grupo, mas não foi verificado por es
 
 Aplicação: **https://damx17z8e3kib.cloudfront.net**. Contas de avaliação: `professor.teste@example.com` (grupo professores) e `estudante.teste@example.com` (grupo estudantes). O administrador cria as contas; no primeiro acesso, a aplicação pode solicitar uma nova senha. As senhas constam apenas da cópia privada do relatório destinada ao grupo e à professora, nunca do repositório.
 
-Em 07/12/2026, sem criar nem alterar dados: o site respondeu HTTP 200; `/saude` respondeu 200; `/eu` sem token respondeu 401; os dois perfis autenticaram com sucesso. Para professor, `GET /eu`, `/turmas` e `/atividades` responderam 200 (quatro itens nas duas listas). Para estudante, `GET /eu` e `/atividades` responderam 200 (quatro atividades), e `GET /turmas` respondeu 403, coerente com o acesso por perfil. Não foi feita troca de senha nem submissão de produção. A configuração de `hml` não possui contas permanentes; o smoke test automatizado da tag `v2.0.0` passou 7/7 e apagou as contas sintéticas.
+Em 07/12/2026, sem criar nem alterar dados: o site respondeu HTTP 200; `/saude` respondeu 200; `/eu` sem token respondeu 401; os dois perfis autenticaram com sucesso. Para professor, `GET /eu`, `/turmas` e `/atividades` responderam 200 (quatro itens nas duas listas). Para estudante, `GET /eu` e `/atividades` responderam 200 (quatro atividades), e `GET /turmas` respondeu 403, coerente com o acesso por perfil. Não foi feita troca de senha nem submissão de produção. Ver [tabela de resultados](evidencia-smoke-dev-2026-12-07.md). A configuração de `hml` não possui contas permanentes; o smoke test automatizado da tag `v2.0.0` passou 7/7 e apagou as contas sintéticas.
+
+## Uso de IA
+
+Este relatório e as evidências textuais desta branch foram organizados com apoio do Codex. As medidas estáticas foram geradas pelas ferramentas indicadas; o grupo deve revisar a interpretação, a redação e os dados de acesso antes da entrega.
