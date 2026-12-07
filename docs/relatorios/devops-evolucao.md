@@ -36,7 +36,7 @@ A [CI integrada na main](https://github.com/danilo-sgalvao/PI26-assist-escrita-p
 
 O [workflow de deploy](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/blob/main/.github/workflows/deploy.yml) é disparado por tag `v*` ou manualmente. Ele confere se a tag está na `main`, espera a aprovação do ambiente `hml`, testa o commit, obtém credenciais temporárias por OIDC, implanta o backend com SAM, publica o frontend no S3/CloudFront e executa um smoke test. A escolha é **entrega contínua com promoção controlada**: cada PR valida uma versão candidata, e uma tag aprovada inicia a implantação em homologação. As migrações de banco precisam ser aplicadas antes pelo procedimento documentado em `docs/operacao/deploy-continuo.md`.
 
-O [registro de 03/12/2026](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/blob/main/infra/registro-implantacao.md) relata três tentativas do deploy de `v2.0.0`: duas falhas de permissão corrigidas nos PRs #162 e #163, depois `CREATE_COMPLETE` com 65 recursos e **7/7 verificações** no smoke test. O GitHub confirma a [CI verde do commit da tag](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/47012787892) e a [execução de deploy concluída com sucesso](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/47013723128). O PR deste relatório fecha a lacuna literal do requisito “a cada commit”: também valida pushes em branches sem PR aberto. Após a publicação, registrar a execução do evento `push` na branch do PR.
+O [registro de 03/12/2026](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/blob/main/infra/registro-implantacao.md) relata três tentativas do deploy de `v2.0.0`: duas falhas de permissão corrigidas nos PRs #162 e #163, depois `CREATE_COMPLETE` com 65 recursos e **7/7 verificações** no smoke test. O GitHub confirma a [CI verde do commit da tag](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/47012787892) e a [execução de deploy concluída com sucesso](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/47013723128). A [branch deste relatório](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/tree/ci/execucao-todas-branches) fecha a lacuna literal do requisito “a cada commit”: também valida pushes em branches sem PR aberto. A [execução #70 da CI](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/actions/runs/47934022127) foi concluída com sucesso nesse evento, antes da abertura do PR; os três jobs passaram. Ver [registro da execução](evidencia-ci-push-2026-12-07.md).
 
 ## 5. Refatorações em Pull Requests
 
@@ -65,13 +65,13 @@ O [monitoramento](https://github.com/danilo-sgalvao/PI26-assist-escrita-proc/tre
 | 1 e 8 | Tags, SHAs e histórico Git; acesso da professora confirmado pelo grupo | Captura da permissão, se exigida pela avaliação |
 | 2 | Fluxo e dívida descritos acima; código e testes | Trecho anotado do fluxo na tag inicial |
 | 3 e 7 | Comparação reproduzida e JSONs do Ruff/radon por tag | Revisão da interpretação pelo grupo |
-| 4 e 6 | Workflows, registro do deploy, smoke test 7/7 e URLs da CI e do deploy verdes | Capturas das execuções, se exigidas no PDF |
+| 4 e 6 | Workflows, registro do deploy, smoke test 7/7 e CI verde em push de branch | Abrir o PR e registrar a CI do evento `pull_request`; capturas, se exigidas no PDF |
 | 5 | PRs e registro da T87 | Capturas dos diffs e checks dos PRs |
 | 9 | Configuração, dashboard e evidência de coleta em dev com alvos `UP` | Captura visual do Grafana com dados reais |
 
 ## Limites desta revisão
 
-O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas; o dashboard foi confirmado pela API do Grafana local, mas não foi capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana e composição final do PDF: pendentes.
+O acesso da professora foi confirmado pelo grupo, mas não foi verificado por esta sessão. O conector GitHub confirmou as execuções verdes citadas, mas recusou a criação do PR com HTTP 403 (`Resource not accessible by integration`). A branch está publicada e a descrição do PR foi preparada para abertura pelo grupo. O dashboard foi confirmado pela API do Grafana local, mas não foi capturado visualmente. Este relatório distingue fatos visíveis no Git, resultados registrados pela equipe e evidências que ainda precisam ser capturadas. Revisão humana e composição final do PDF: pendentes.
 
 ## Acesso e smoke test em dev
 
