@@ -1,0 +1,78 @@
+[
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 59,
+      "row": 17
+    },
+    "filename": "/tmp/assist-static/antes/infra/lambdas/autorizador/app.py",
+    "fix": null,
+    "location": {
+      "column": 55,
+      "row": 17
+    },
+    "message": "Magic value used in comparison, consider replacing `8192` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 17,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR0911",
+    "end_location": {
+      "column": 19,
+      "row": 17
+    },
+    "filename": "/tmp/assist-static/antes/infra/lambdas/ingestao/app.py",
+    "fix": null,
+    "location": {
+      "column": 5,
+      "row": 17
+    },
+    "message": "Too many return statements (8 > 6)",
+    "name": "too-many-return-statements",
+    "noqa_row": 17,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/too-many-return-statements"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 67,
+      "row": 58
+    },
+    "filename": "/tmp/assist-static/antes/infra/lambdas/processador_bedrock/app.py",
+    "fix": null,
+    "location": {
+      "column": 66,
+      "row": 58
+    },
+    "message": "Magic value used in comparison, consider replacing `3` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 58,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 32,
+      "row": 77
+    },
+    "filename": "/tmp/assist-static/antes/infra/lambdas/processador_bedrock/app.py",
+    "fix": null,
+    "location": {
+      "column": 25,
+      "row": 77
+    },
+    "message": "Magic value used in comparison, consider replacing `100_000` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 77,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  }
+]

@@ -1,0 +1,352 @@
+[
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 59,
+      "row": 17
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/autorizador/app.py",
+    "fix": null,
+    "location": {
+      "column": 55,
+      "row": 17
+    },
+    "message": "Magic value used in comparison, consider replacing `8192` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 17,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 81,
+      "row": 13
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/consulta/app.py",
+    "fix": null,
+    "location": {
+      "column": 78,
+      "row": 13
+    },
+    "message": "Magic value used in comparison, consider replacing `404` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 13,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR0911",
+    "end_location": {
+      "column": 19,
+      "row": 18
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/ingestao/app.py",
+    "fix": null,
+    "location": {
+      "column": 5,
+      "row": 18
+    },
+    "message": "Too many return statements (9 > 6)",
+    "name": "too-many-return-statements",
+    "noqa_row": 18,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/too-many-return-statements"
+  },
+  {
+    "cell": null,
+    "code": "PLR0911",
+    "end_location": {
+      "column": 13,
+      "row": 95
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/processador_bedrock/app.py",
+    "fix": null,
+    "location": {
+      "column": 5,
+      "row": 95
+    },
+    "message": "Too many return statements (8 > 6)",
+    "name": "too-many-return-statements",
+    "noqa_row": 95,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/too-many-return-statements"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 32,
+      "row": 106
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/processador_bedrock/app.py",
+    "fix": null,
+    "location": {
+      "column": 31,
+      "row": 106
+    },
+    "message": "Magic value used in comparison, consider replacing `3` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 106,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "RET504",
+    "end_location": {
+      "column": 17,
+      "row": 167
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/processador_bedrock/app.py",
+    "fix": {
+      "applicability": "unsafe",
+      "edits": [
+        {
+          "content": "return",
+          "end_location": {
+            "column": 12,
+            "row": 166
+          },
+          "location": {
+            "column": 5,
+            "row": 166
+          }
+        },
+        {
+          "content": "",
+          "end_location": {
+            "column": 1,
+            "row": 168
+          },
+          "location": {
+            "column": 1,
+            "row": 167
+          }
+        }
+      ],
+      "message": "Remove unnecessary assignment"
+    },
+    "location": {
+      "column": 12,
+      "row": 167
+    },
+    "message": "Unnecessary assignment to `texto` before `return` statement",
+    "name": "unnecessary-assign",
+    "noqa_row": 167,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/unnecessary-assign"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 60,
+      "row": 326
+    },
+    "filename": "/tmp/assist-static/depois/infra/lambdas/processador_bedrock/app.py",
+    "fix": null,
+    "location": {
+      "column": 59,
+      "row": 326
+    },
+    "message": "Magic value used in comparison, consider replacing `5` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 326,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 73
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 73
+    },
+    "message": "Magic value used in comparison, consider replacing `200` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 73,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 76
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 76
+    },
+    "message": "Magic value used in comparison, consider replacing `401` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 76,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 82
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 82
+    },
+    "message": "Magic value used in comparison, consider replacing `202` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 82,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 86
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 86
+    },
+    "message": "Magic value used in comparison, consider replacing `401` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 86,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 88
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 88
+    },
+    "message": "Magic value used in comparison, consider replacing `404` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 88,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 29,
+      "row": 94
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 26,
+      "row": 94
+    },
+    "message": "Magic value used in comparison, consider replacing `200` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 94,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 74,
+      "row": 100
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 73,
+      "row": 100
+    },
+    "message": "Magic value used in comparison, consider replacing `3` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 100,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR2004",
+    "end_location": {
+      "column": 31,
+      "row": 103
+    },
+    "filename": "/tmp/assist-static/depois/infra/scripts/teste_fumaca.py",
+    "fix": null,
+    "location": {
+      "column": 28,
+      "row": 103
+    },
+    "message": "Magic value used in comparison, consider replacing `404` with a constant variable",
+    "name": "magic-value-comparison",
+    "noqa_row": 103,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/magic-value-comparison"
+  },
+  {
+    "cell": null,
+    "code": "PLR0913",
+    "end_location": {
+      "column": 13,
+      "row": 85
+    },
+    "filename": "/tmp/assist-static/depois/infra/tests/test_escrita_integrada.py",
+    "fix": null,
+    "location": {
+      "column": 9,
+      "row": 85
+    },
+    "message": "Too many arguments in function definition (6 > 5)",
+    "name": "too-many-arguments",
+    "noqa_row": 85,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/too-many-arguments"
+  },
+  {
+    "cell": null,
+    "code": "PLR0917",
+    "end_location": {
+      "column": 13,
+      "row": 85
+    },
+    "filename": "/tmp/assist-static/depois/infra/tests/test_escrita_integrada.py",
+    "fix": null,
+    "location": {
+      "column": 9,
+      "row": 85
+    },
+    "message": "Too many positional arguments (6 > 5)",
+    "name": "too-many-positional-arguments",
+    "noqa_row": 85,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/too-many-positional-arguments"
+  }
+]
