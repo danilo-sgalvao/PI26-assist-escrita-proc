@@ -12,4 +12,4 @@ Origem: cópia isolada de `origin/main:monitoring/`, apontada para a API públic
 - Disponibilidade média de `/saude` nos últimos cinco minutos: 100%.
 - Grafana 12.1.0 respondeu à API de saúde e listou o dashboard provisionado `assistente-saude` ("Assistente de Escrita: disponibilidade e latência da API").
 
-Esta evidência confirma a coleta naquele instante. Ela não demonstra disponibilidade contínua nem substitui a captura visual do dashboard solicitada pela disciplina.
+Esta evidência confirma a coleta naquele instante; não demonstra disponibilidade contínua. As capturas da [tela de alvos do Prometheus](evidencias/prometheus-targets-dev-2026-12-07.png) e do [dashboard Grafana](evidencias/grafana-dashboard-dev-2026-12-07.png) foram realizadas em 07/12/2026 e incluídas no relatório final.
