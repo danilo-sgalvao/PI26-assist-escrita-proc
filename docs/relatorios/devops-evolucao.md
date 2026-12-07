@@ -1,6 +1,6 @@
 # Relatório final — Implantação e Entrega de Software
 
-**Integrantes do Grupo 8:** Danilo Galvão, Enzo Machado, Felipe Nunes e Luiz Augusto Godinho.
+**Integrantes do Grupo 8:** Danilo Galvão, Enzo Machado, Felipe Nunes, Luiz Augusto Godinho e Jannderson Oliveira.
 
 Versão para conferência do grupo · 07/12/2026 · Revisão do Grupo 8: pendente. Projeto: **Assistente de Escrita Processual — Grupo 8**. Este relatório usa o histórico Git disponível localmente até `origin/main` em `c5ce0b6` e os registros versionados da equipe. Links do GitHub podem exigir acesso ao repositório. As evidências confirmadas e as pendências remanescentes são identificadas nas seções correspondentes.
 
